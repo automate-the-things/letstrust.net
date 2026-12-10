@@ -14,9 +14,9 @@
 #     (scripts/check-doc-links.py). A link into the handbook or another
 #     repository is written as `<repo>/path` in backticks, never linked.
 #   - One check of this repository's own: scripts/public-content-check.py
-#     refuses internal host names, addresses, AS numbers and prefixes (the
-#     coordinator spec's limit for every public file; this repository becomes
-#     the network's public site).
+#     refuses internal host names, addresses, AS numbers and prefixes in
+#     every tracked file, since this repository becomes the network's public
+#     site.
 #   - A push to main runs the gate too, so main's tip carries a CI Gate result.
 # The handbook's ci.yml (the Go project template) does not apply: this
 # repository has no Go module, Makefile or toolchain image.

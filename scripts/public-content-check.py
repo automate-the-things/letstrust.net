@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Refuse network identifiers that must never appear in this repository.
 
-This repository becomes the network's public site. Its coordinator spec
-(rulings 1895, 1896) says: no internal host names, addresses, the ASN or
-prefixes in any public file. The rule applies to every tracked text file
+This repository becomes the network's public site, so no public file may
+hold an internal host name, an address, an AS number or a prefix. The rule applies to every tracked text file
 now, while the repository is still private, so nothing has to be cleaned up
 on the day it is published.
 
