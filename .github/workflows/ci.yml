@@ -18,8 +18,12 @@
 #     every tracked file, since this repository becomes the network's public
 #     site.
 #   - A push to main runs the gate too, so main's tip carries a CI Gate result.
-# The handbook's ci.yml (the Go project template) does not apply: this
-# repository has no Go module, Makefile or toolchain image.
+#   - The network's Go code (the root module) is checked in the same job, on
+#     the hosted runner with the Go of go.mod: gofmt, go vet, the unit tests
+#     with the race detector, and each fuzz target for a short run. The
+#     handbook's ci.yml (the Go project template) is not adopted yet: this
+#     repository has no Makefile or toolchain image, and its gates arrive
+#     with the rows that need them.
 name: CI
 
 on:
@@ -43,7 +47,7 @@ jobs:
   gate:
     name: CI Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -83,3 +87,31 @@ jobs:
             exit 1
           fi
           echo "secret scan: no credentials found in tracked files"
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Go code is gofmt-formatted
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::not gofmt-formatted: $unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Unit tests with the race detector
+        run: go test -race -count=1 ./...
+
+      - name: Each fuzz target, 30 seconds
+        run: |
+          set -e
+          for pkg in $(go list ./...); do
+            for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
+              go test -run '^$' -fuzz "^${target}\$" -fuzztime 30s "$pkg"
+            done
+          done
