@@ -1,7 +1,7 @@
 # letstrust.net — Funded features
 
-> **Status: NORMATIVE** for the parts without money (§2 to §7); **BLOCKED** for the parts with money (§8 to §10) until the payment and legal decision is recorded in this page
-> Scope: rows `projects`, `feature-proposals`, `feature-pledges`, `work-claims`, `feature-acceptance`, `feature-disputes`, `payment-service`, `feature-payouts`, `pledge-refunds`
+> **Status: NORMATIVE** · Scope: rows `projects`, `feature-proposals`, `feature-pledges`, `work-claims`, `feature-acceptance`, `feature-disputes`, `payment-service`, `feature-payouts`, `pledge-refunds`
+> Every part is built in the initial release. The money parts (§8 to §10) are built to the payment-service seam and proven by a conformance suite against a test double of that seam; they are **Dev complete, externally blocked** only on the outside party: a contracted payment service and the terms that govern it.
 > Conflicts with this document are defects. Fix them here first.
 
 ---
@@ -13,7 +13,7 @@ money, keeps balances or issues anything of value: money moves only through a
 third-party payment service, and the network records references to what that
 service did.
 
-## 1. What can be built before any money moves
+## 1. What works before the payment service is connected
 
 | Part | Without money | With money |
 |---|---|---|
@@ -97,7 +97,7 @@ current state, so a tie leaves the state as it was. The outcome is final and
 logged; it moves developer and maintainer reputation and, once payments exist,
 decides the payout or refund.
 
-## 8. Payments (blocked on the decision)
+## 8. Payments
 
 The network never holds funds. The design assumes a third-party payment
 service with connected accounts and held funds (a marketplace payment
@@ -112,6 +112,12 @@ product), in which:
   collection, transfer, refund identifiers) in `payout-reference` and
   `refund-reference` entries, and verifies them against the service's API.
 
+**The seam.** One interface in this repository, `PaymentService`: authorise
+or collect a pledge, transfer a payout, refund, and read a reference's state.
+A conformance suite runs every flow of §8 to §10 against a test double of the
+interface; the adapter for the chosen service passes the same suite against
+that service's test environment.
+
 Which service, who is the merchant of record, how funds are held, fees, tax
 reporting, sanctions screening, chargebacks and the terms are recorded in
 this section before the payment rows are built **[confirm: holding and paying
@@ -120,14 +126,14 @@ depending on the model and the jurisdiction; a processor's marketplace
 product is designed to carry much of that, but the operator's obligations
 under it must be confirmed by counsel]**.
 
-## 9. Payout (blocked on the decision)
+## 9. Payout
 
 On a final acceptance, the network issues one payout instruction per claim
 share: amount = the proposal's collected pledges (less the service's fees, as
 the terms state) times the share. The instruction is a logged outcome; the
 payment service executes it; the `payout-reference` closes it.
 
-## 10. Refunds (blocked on the decision)
+## 10. Refunds
 
 | Event | Refund |
 |---|---|

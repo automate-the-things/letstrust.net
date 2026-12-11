@@ -72,7 +72,23 @@ cannot choose its electorate or threshold.
 | Closed | The closing checkpoint | The `outcome` entry counts (decided), or the quorum was not met (failed) |
 | Decided | The outcome counts | Never; a decision is changed only by a new ballot |
 | Applied | The effect hook has run | Never |
-| Lapsed, Failed | — | Never |
+| Lapsed, Failed, Withdrawn | — | Never |
+
+```mermaid
+stateDiagram-v2
+  [*] --> Proposed: ballot logged
+  Proposed --> Open: sponsorships complete (snapshot fixed)
+  Proposed --> Lapsed: sponsorship window passes
+  Proposed --> Withdrawn: proposer withdraws
+  Open --> Closed: closing checkpoint
+  Closed --> Decided: outcome at publisher threshold, co-signed
+  Closed --> Failed: quorum not met or tie
+  Decided --> Applied: effect hook runs once
+  Applied --> [*]
+  Lapsed --> [*]
+  Failed --> [*]
+  Withdrawn --> [*]
+```
 
 - **Sponsorship.** A ballot opens only with sponsorships from a governed
   number of distinct electorate entries of other related groups than the
@@ -153,17 +169,17 @@ set's countersignature.
 
 - Votes are public: the voter's electorate entry, option and time are in the
   log. Public votes are what let anyone recount.
-- Secret ballots are not offered. They would need encrypted votes with a
-  verifiable tally (homomorphic tallying or a verifiable mix-net), eligibility
-  proofs that do not reveal the voter, and a decryption key held by a
-  threshold of independent trustees; none is in the stack, and a design is a
-  ballot-kind change with its own rows.
+- Votes are public by design, not by omission: every outcome must be
+  recountable by anyone from the log, and every vote is an identity's act on a
+  network decision. A secret ballot would replace public recount with a
+  verifiable-tally scheme (homomorphic tallying or a verifiable mix-net) and a
+  decryption key held by trustees, which moves trust from the log to those
+  trustees; the network does not make that trade.
 
 ## 10. Delegation
 
-None. A vote is cast by the entry itself. Delegation concentrates voting
-power in a few hands and makes sybil detection harder; it can be added later
-as a ballot-kind feature with its own rows.
+None, by design. A vote is cast by the entry itself. Delegation concentrates
+voting power in a few hands and hides sybils behind delegates.
 
 ## 11. Anti-abuse
 

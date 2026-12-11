@@ -69,6 +69,26 @@ A node is admitted on a hardware root of trust used once per network.
    the trust root the chain ended at, and the attested attributes. The node is
    admitted only under the next co-signed checkpoint.
 
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Op as Operator admin (FIDO2)
+  participant N as Node (measured image)
+  participant CA as Network CA (ACME device-attest-01)
+  participant V as Verifier
+  participant L as Transparency log (co-signed)
+  Op->>N: sign admission-request (operator, network ID)
+  N->>CA: enrol with evidence
+  CA->>V: appraise evidence
+  V->>V: governed lists, trust-root set at checkpoint
+  V->>L: uniqueness value already used?
+  V-->>CA: affirming result
+  CA-->>N: admission certificate
+  CA->>L: admission entry (operator, root, attributes)
+  L-->>N: admitted under the next co-signed checkpoint
+  V-->>N: capability record (every appraisal)
+```
+
 | State | Enters when | Leaves when |
 |---|---|---|
 | Requested | The request is received | Admitted, or refused with a typed error |
@@ -101,8 +121,10 @@ to admission.
 
 | Role need | First list content |
 |---|---|
-| Admission (any node) | A discrete or firmware TPM 2.0 with a vendor endorsement chain; SEV-SNP; TDX; a virtual TPM only inside an appraised confidential VM |
-| Workload host, cell host | A confidential class (`sev-snp`, `tdx`); Arm TrustZone once its evidence format is registered with measured guest isolation |
+| Admission (any node) | Trusted classes: a discrete or firmware TPM 2.0 with a vendor endorsement chain, DICE devices; confidential classes: SEV-SNP, TDX, Arm CCA; secure-world: Arm TrustZone; a virtual TPM only inside an appraised confidential VM |
+| Trusted host, storage host, network host | Any trusted or confidential class |
+| Confidential host, cell host | A confidential class (`sev-snp`, `tdx`, `cca`) |
+| GPU host | A registered GPU evidence format for `gpu-confidential`; GPU inventory in the launch register for `gpu-trusted` |
 | Role keys (log node, co-signer, CA issuer, council) | The custody rule ([roles.md](roles.md) §4) |
 
 A cloud instance whose launch register is the provider's vTPM is admitted with

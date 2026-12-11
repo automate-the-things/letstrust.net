@@ -83,7 +83,7 @@ Protected header, every field required:
 | `service-record`, `resource-record` | Owner (operator or tenant) | Directory | [directory.md](directory.md) |
 | `capability-record` | Verifier | Directory; digest logged | [claims.md](claims.md) §3 |
 | `attestation-manifest` (head) | Verifier countersignature | Directory, with log receipt | [claims.md](claims.md) §4 |
-| `plugin-listing` | Publisher | Directory | [search.md](search.md) |
+| `plugin-listing` | Publisher | Directory | [posture-search.md](posture-search.md) |
 | `site-list` | Genesis or current key set | Directory, images, configuration | [ingress.md](ingress.md) §5 |
 | `site-referral` | Gateway | Sent to the client | [ingress.md](ingress.md) §2 |
 | `announce-permit` | Role authority (outcome of the gateway seat) | Sent to the gateway | [ingress.md](ingress.md) §3 |
@@ -100,6 +100,17 @@ Protected header, every field required:
 | `delist` | Outcome of a delisting ballot, or a rule | Log | [reputation.md](reputation.md) §8 |
 | `project-registration` | Maintainer set | Log | [funded-features.md](funded-features.md) §2 |
 | `feature-proposal`, `pledge`, `work-claim`, `delivery`, `acceptance`, `payout-reference`, `refund-reference` | As [funded-features.md](funded-features.md) states | Log | [funded-features.md](funded-features.md) |
+| `offer-record` | Operator | Directory | [resource-offering.md](resource-offering.md) §2 |
+| `cell-location` | The tenant's cell | Directory | [modes.md](modes.md) §4 |
+| `requirement-profile` | Tenant administrator threshold | Tenant; digest logged | [posture-search.md](posture-search.md) §4 |
+| `peering-agreement` | Both parties' administrator thresholds | Parties; digest logged | [peering.md](peering.md) §1 |
+| `failover-decision` | Health quorum or the owner's administrator threshold | Log | [peering.md](peering.md) §4 |
+| `failover-drill` | The owner and the peer | Log | [peering.md](peering.md) §5 |
+| `erasure-statement` | The peer environment's measured erasure routine | Log | [peering.md](peering.md) §6 |
+| `contribution-notice` | Publishers' threshold | Log; sent to the group | [contribution-rule.md](contribution-rule.md) §6 |
+| `storage-lease` | Per-object capability key | Provider; batch digest logged | [secure-storage.md](secure-storage.md) §9 |
+| `erasure-claim` | Node's measured erasure routine | Log (digest) | [secure-storage.md](secure-storage.md) §9 |
+| `storage-token` | Token issuer (blind) | Redeemed at the provider; spent set kept by providers | [secure-storage.md](secure-storage.md) §6 |
 | `rate-hint` | Gateway | Exchanged between gateways; not logged | [ddos-protection.md](ddos-protection.md) §5.8 |
 
 ## 6. Log entry kinds
@@ -119,6 +130,9 @@ refuses an unknown kind or major.
 | `probe-batch`, `usage-summary`, `score-snapshot`, `dispute-outcome` | As §5 | [reputation.md](reputation.md) |
 | `delist`, `delist-lifted` | Subject, reason class, term | [reputation.md](reputation.md) §8 |
 | `project-registration`, `feature-proposal`, `pledge`, `work-claim`, `delivery`, `acceptance`, `payout-reference`, `refund-reference` | As §5 | [funded-features.md](funded-features.md) |
+| `peering-agreement` (digest), `failover-decision`, `failover-drill`, `erasure-statement` | As §5 | [peering.md](peering.md) |
+| `requirement-profile` (digest) | As §5 | [posture-search.md](posture-search.md) |
+| `contribution-notice`, `contribution-frozen`, `contribution-restored` | Group, class, epoch | [contribution-rule.md](contribution-rule.md) |
 
 An effect counts only under a checkpoint co-signed by the governed co-signer
 threshold.

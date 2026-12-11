@@ -41,15 +41,21 @@ third party.
 
 ## 4. Layers
 
-```
- internet ─▶ [1 site edge: upstream filtering, never blackhole the shared prefix]
-          ─▶ [2 QUIC: address validation, anti-amplification, no 0-RTT on anycast]
-          ─▶ [3 cheap checks first: size, format, version, network ID]
-          ─▶ [4 pre-auth limits per source and prefix; adaptive puzzle on anonymous paths]
-          ─▶ [5 authentication: admission certificate or account key; proof of admission on writes]
-          ─▶ [6 per-identity quotas by reputation tier]
-          ─▶ [7 priority shedding and circuit breakers]
-          ─▶ service
+```mermaid
+flowchart TB
+  I[Internet traffic] --> L1
+  subgraph Edge["Untrusted: before authentication"]
+    L1[1 Site edge: anycast dilution, upstream filtering, never blackhole the shared prefix]
+    L2[2 QUIC: Retry under load, 3x anti-amplification, no 0-RTT]
+    L3[3 Cheap checks: size, version, ALPN, network ID]
+    L4[4 Pre-auth limits per source and prefix, puzzle on anonymous account creation]
+  end
+  subgraph Auth["Authenticated: identity costs hardware, tenure, reputation"]
+    L5[5 Proof of admission or account key on every write]
+    L6[6 Quotas per related group by reputation tier]
+    L7[7 Priority shedding and circuit breakers]
+  end
+  L1 --> L2 --> L3 --> L4 --> L5 --> L6 --> L7 --> S[Network services]
 ```
 
 ## 5. Defences
@@ -168,7 +174,18 @@ counts.
 - Hints are not logged and not published: a public blocklist would be an
   attack tool and a privacy and legal exposure.
 
-### 5.9 Vote and record spam
+### 5.9 Capacity, barter and peering abuse
+
+| Abuse | Defence |
+|---|---|
+| Capacity fraud: offering phantom or junk capacity to meet the contribution rule or win placements | Placement-backed capacity proofs ([resource-offering.md](resource-offering.md) §4); only proven capacity counts or is placed against; failures zero it and lower reputation |
+| Challenge flooding: aiming capacity challenges at a node to exhaust it | Challenges are assigned from the checkpoint to `k` probers per node per epoch, rate-limited per destination |
+| Barter loops: two groups serving each other to inflate balances | Symmetric loops net to zero; reciprocal usage counts once in reputation ([contribution-rule.md](contribution-rule.md) §7) |
+| Peering as a flood or exfiltration channel | Agreements need the owner's administrator threshold; replication streams are metered, bounded by the agreement's scope and the peer's quota; destinations are attested network nodes only ([peering.md](peering.md) §8) |
+| Token farming for secure storage | Tokens are issued only to authenticated members and charged to their obligation; double spending refused |
+| Failover flapping to force repeated promotions | Health quorum of other groups' probers, a governed minimum time between failovers, fencing tokens |
+
+### 5.10 Vote and record spam
 
 - Ballots: proposer floor, sponsorship from other groups, open-ballot limit
   per group ([voting.md](voting.md) §11).
@@ -186,14 +203,16 @@ counts.
 | The network (automatically) | Shedding by priority; breakers; attack signals between gateways; quotas hold for every identity |
 | The network (by vote) | Governed limits may be changed by `rule-change`; a node or operator shown to attack is delisted |
 
-## 7. What is not promised
+## 7. Hosted services, and the limits
 
-- Absorbing an attack larger than the combined capacity of the announcing
-  sites and their upstreams.
-- Protection for a provider's own workloads and their own ingress: a hosted
-  service's traffic reaches it through the provider's network, not the
-  network's anycast. A provider that wants protection buys it from its own
-  upstream.
-- Availability of any single node or service; the network's promise is
-  integrity (nothing forged, nothing hidden from the log) and that the
-  network's own services degrade by priority instead of failing together.
+- A trusted service published through gateway-fronted `network.ingress`
+  offers ([resource-offering.md](resource-offering.md) §1) sits behind every
+  layer of §4: address validation, limits, quotas, shedding and attack
+  signals. A service a provider exposes on its own addresses is protected by
+  that provider's own upstream.
+- No design can absorb an attack larger than the combined capacity of the
+  announcing sites and their upstreams; the network's promise is that nothing
+  is forged or hidden from the log and that its services degrade by priority
+  instead of failing together.
+- No single node or service is promised availability; peering
+  ([peering.md](peering.md)) is how a member buys availability.

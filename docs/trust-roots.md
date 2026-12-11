@@ -29,10 +29,12 @@ for `tcg-ek` does not end an image signature.
 ## 2. The seeded set
 
 - letstrust.net publishes the genesis document with the seeded set: the
-  roots of the vendors whose hardware qualifies at stage 0 (the TPM vendors
-  whose endorsement chains the stack's verifiers accept, AMD's SEV-SNP root,
-  Intel's TDX root, and the stack's own image-signer root for governed node
-  images).
+  roots of every hardware class on the genesis qualifying-hardware list (the
+  TPM vendors whose endorsement chains the stack's verifiers accept; AMD's
+  SEV-SNP root; Intel's TDX root; Arm's CCA root; the TrustZone device roots
+  of the registered secure-world formats; the GPU vendors' attestation roots
+  of registered GPU formats) and the stack's image-signer root for governed
+  node images.
 - Each seeded entry has a written rationale (vendor, source of the
   certificate, how its fingerprint was confirmed out of band) in the genesis
   ceremony record.
@@ -48,11 +50,12 @@ for `tcg-ek` does not end an image signature.
 | Community | By `trust-root-change` ballot alone; a simple majority of votes cast decides whether a certificate is in the set | The network's own decision, as the founding design requires |
 
 The bootstrap phase ends, and the countersignature requirement lapses, at the
-first checkpoint at which all of these hold **[new]**: the network is at
-launch stage 2 or later; the `operators` electorate has at least 25 entries;
-no related group holds more than 10 % of it; and entries span at least three
-jurisdictions. The criteria are a governed parameter that only
-`ballot-kind-change` may change, and only towards ending the bootstrap.
+first checkpoint at which all of these hold **[new]**: the `operators`
+electorate has at least 25 entries; no related group holds more than 10 % of
+it; and entries span at least three jurisdictions. The criteria measure the
+electorate, not a calendar or a launch stage. They are a governed parameter
+that only `ballot-kind-change` may change, and only towards ending the
+bootstrap.
 
 ## 4. The vote that changes the set
 
@@ -67,6 +70,26 @@ jurisdictions. The criteria are a governed parameter that only
   (vendor publication, fingerprint confirmation, incident report), and for
   `remove` the effect mode (§6).
 - Votes are trust decisions, so weight is never pledged money or reputation.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant O as Proposing operator
+  participant S as Sponsors (10, other groups)
+  participant L as Transparency log (co-signed)
+  participant E as Operators electorate (snapshot)
+  participant Pu as Publishers
+  participant G as Genesis key set (bootstrap only)
+  participant V as Verifiers and CA nodes
+  O->>L: ballot trust-root-change (certificate, purpose, evidence)
+  S->>L: sponsorships
+  Note over L: opens, electorate and weights fixed
+  E->>L: signed votes (14 days)
+  Pu->>L: outcome (identical, threshold)
+  G->>L: countersignature (only while bootstrap criteria unmet)
+  L-->>V: co-signed checkpoint carries outcome
+  V->>V: sync trust-root store, appraisals name the checkpoint
+```
 
 ## 5. Emergency quarantine
 

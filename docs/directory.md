@@ -52,6 +52,20 @@ A put is accepted only if every check passes, in this order (cheapest first):
 | `expires_at` within the kind's maximum and in the future | `bad-expiry` |
 | Signer's quota | `quota-exceeded` |
 
+```mermaid
+sequenceDiagram
+  autonumber
+  participant W as Writer (admitted identity)
+  participant DN as Directory nodes (k closest)
+  participant R as Reader
+  W->>DN: put(envelope)
+  DN->>DN: size, network ID, signer admitted, signature, kind rule, sequence, expiry, quota
+  DN-->>W: stored, or typed refusal
+  R->>DN: get(key) over d disjoint paths
+  DN-->>R: envelope
+  R->>R: verify envelope and signer admission itself
+```
+
 ## 5. Lookup
 
 - `get(key)` returns the record and its envelope; the caller verifies it.

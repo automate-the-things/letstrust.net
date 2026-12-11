@@ -13,6 +13,7 @@
 | Node | `node` in [0, 1] | Its verdicts, probes, tenure, delivered capability |
 | Operator (provider) | `operator` in [0, 1] | Over all its nodes, plus usage, disputes and delistings |
 | Verifier | `verifier` in [0, 1] | Countersigned heads later shown false, agreement with independent appraisals, availability |
+| Peer | `peer` in [0, 1] | Drills passed, RPO and RTO met, drift breaches |
 | Developer | `developer` in [0, 1] | Accepted deliveries, abandoned claims, disputes ([funded-features.md](funded-features.md)) |
 | Account (as a voter or proposer) | `member` in [0, 1] | Account age, its role scores, outcomes of ballots it proposed, upheld complaints against it |
 
@@ -44,6 +45,9 @@ and its components.
 | Disputes and delistings | `dispute-outcome`, `delist`, `outcome` | Upheld complaints, delistings, reinstatements on appeal | The voting component |
 | Tenure | `admission` | Time admitted without revocation | The log |
 | Role duties | Checkpoint co-signatures; `score-snapshot`; `outcome` | Co-signatures present, snapshots and outcomes that matched the recount | The log |
+| Capacity proofs | `probe-batch` | Share of offered capacity proven, by class; failed storage and compute challenges | Probers ([resource-offering.md](resource-offering.md) §4) |
+| Peering | `failover-drill`, `failover-decision`, `dispute-outcome` | Drills passed on time, measured RPO and RTO against the agreement, posture-drift breaches | The log ([peering.md](peering.md)) |
+| Contribution | Contribution-rule states | Epochs spent short or frozen | The fold of [contribution-rule.md](contribution-rule.md) |
 
 **Usage summaries.** A provider node and its consumer sign a per-epoch
 `usage-summary`: provider node, provider operator, the consumer's network
@@ -99,6 +103,28 @@ decline to countersign summaries; then that usage earns nothing.
   differing snapshot is a provable fault, and its signers lose the publisher
   role by rule.
 
+```mermaid
+flowchart LR
+  subgraph Evidence["Logged evidence (signed, co-signed checkpoints)"]
+    V[capability digests and suspensions]
+    PB[probe batches: reachability, capacity proofs]
+    US[usage summaries, countersigned]
+    DO[dispute, delisting, drill outcomes]
+    AD[admissions: tenure]
+    RS[rule set: governed list]
+  end
+  V --> F[per-input component functions, fixed-point]
+  PB --> F
+  US --> F
+  DO --> F
+  AD --> F
+  RS --> F
+  F --> X[decay, caps, weighted geometric mean]
+  X --> SN[score snapshot: t publishers must agree]
+  SN --> G[gates: roles, placement, ranking, electorates, quotas, claims]
+  SN -.-> RC[anyone: lt score recompute / prove]
+```
+
 ## 6. Self-dealing and collusion
 
 | Attack | Defence |
@@ -112,6 +138,9 @@ decline to countersign summaries; then that usage earns nothing.
 | Grinding new identities to escape bad history | Hardware-root uniqueness: a revoked or suspended node's root stays used; a new account starts at the floor and the tenure rule |
 | Ballot brigading against a competitor | Delisting needs sponsorship from other groups and an appeal path whose electorate excludes both sides |
 | Related accounts | Accounts sharing an administrator authenticator, a recovery share holder or a declared affiliation are one related group; an undeclared affiliation proven by a dispute merges the groups and is a dispute outcome against both |
+| Capacity fraud (phantom or junk capacity) | Placement-backed proofs; only proven capacity counts; failures enter the delivered-versus-stated component at full weight |
+| Barter loops | Symmetric serving nets to zero in balances; reciprocal usage counts once here |
+| Peering used to move data out or to inflate usage | Peering usage earns like any usage, under the same caps and related-group rules; an agreement names two groups and its streams are metered |
 
 Collusion between many unrelated, long-tenured parties with real hardware is
 not prevented, only bounded by the caps and made visible in the log.
@@ -122,7 +151,7 @@ not prevented, only bounded by the caps and made visible in the log.
 |---|---|
 | Roles | Each rule role has a minimum score ([roles.md](roles.md) §1); seat candidates need the seat's floor |
 | Placement | Among hosts that meet a placement rule, preference by operator score; never a substitute for the consumer's own appraisal |
-| Listing rank | Search ranks by attested match first, then operator score ([search.md](search.md)) |
+| Listing rank | Search ranks by attested match first, then operator score ([posture-search.md](posture-search.md)) |
 | Vote eligibility | Each ballot kind's electorate has a floor (first values: `operators` 0.5 for trust-root and rule kinds, `members` 0.3) |
 | Proposing | Each ballot kind has a proposer floor |
 | Quotas | Directory write quotas and rate limits rise with score tier ([ddos-protection.md](ddos-protection.md) §5.3) |

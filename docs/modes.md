@@ -1,7 +1,8 @@
 # letstrust.net — Modes
 
-> **Status: NORMATIVE** · Scope: rows `hybrid-mode`, `p2p-mode`
+> **Status: NORMATIVE** · Scope: rows `hybrid-mode`, `p2p-mode`, `cell-host-role`, `cell-placement`, `cell-keys`, `cell-migration`
 > Conflicts with this document are defects. Fix them here first.
+> All three modes ship in the initial release.
 
 ---
 
@@ -10,44 +11,50 @@
 | Mode | Control plane runs | Joined to the network | Scope |
 |---|---|---|---|
 | Local | On the deployment's own cluster | No | A deployment |
-| Hybrid | On the deployment's own cluster | Yes: its nodes are admitted, it publishes records, it may provide and consume services, it may hold roles | A deployment |
-| P2P | In a cell hosted by network nodes | Yes | A tenant |
+| Hybrid | On the deployment's own cluster | Yes: its nodes are admitted, it publishes records, offers resources, provides and consumes services, peers, may hold roles | A deployment |
+| P2P | In a cell hosted by cell-host nodes of several operators | Yes | A tenant |
 
 ## 2. Local
 
-A go-trusted-platform deployment that never joins. It needs nothing from the
-network and publishes nothing. This repository does not change it.
+A go-trusted-platform deployment that never joins. This repository does not
+change it.
 
 ## 3. Hybrid
 
 A deployment keeps its own cluster and data and joins: its nodes are admitted
-([admission.md](admission.md)), it runs the network agent, publishes service
-and resource records, provides workloads to consumers under the workload-host
-rule, consumes others' services, and may hold roles. This is the mode of every
-provider and of every consumer that runs its own platform.
+([admission.md](admission.md)), it runs the network agent, publishes records,
+offers resources ([resource-offering.md](resource-offering.md)), provides and
+consumes trusted services, makes peering agreements and may hold roles.
 
-The deployment keeps its own CA for its tenants and devices. What the network
-CA issues to it is network-facing identities only (admission certificates,
+The deployment keeps its own CA for its tenants and devices. The network CA
+issues it network-facing identities only (admission certificates,
 record-signing keys), with no cross-signing, so a device enrolled in Local
 mode keeps trusting what it trusted.
+
+## 4. P2P (fully hosted cells)
+
+A tenant runs no server: its control-plane state is a **cell**, three to five
+voting replicas of its databases on `cell-host` nodes (confidential class) of
+several operators.
+
+| Property | Rule |
+|---|---|
+| Isolation | The tenant's own isolated store on the stack's `raft` isolation rung, with every Raft group logging to a dedicated log under the tenant's key |
+| Placement | By operator, site, hardware vendor and jurisdiction through serving-set placement, chosen unpredictably and verifiably from the checkpoint; no two replicas share an operator |
+| Keys | The tenant's data and log keys are released to a replica only on that replica's fresh appraisal; no operator holds a recovery key; the tenant holds recovery shares |
+| Replica join | A replica joins with fresh evidence and takes state from the group, never from its own disk; one member changes at a time; each change logged |
+| Location | A `cell-location` record in the directory |
+| Device first contact | The device names its tenant by tenant image or enrolment code; the gateway routes by the `cell-location` record; a generic image without a code is refused |
+| Isolation between cells on a node | Each cell's replica runs in its own confidential unit with its own resource limits |
+| Contribution | A P2P tenant's cell counts as `compute` and `storage` allocation under the contribution rule, or runs under premium |
+| Loss | A tenant that loses every administrator and its recovery shares loses its cell: no operator can open it |
+
+## 5. Moves between modes
 
 | From | To | How |
 |---|---|---|
 | Local | Hybrid | Nodes admitted; the network agent started; publishing begins |
 | Hybrid | Local | Records withdrawn; admissions revoked by logged entries |
-
-## 4. P2P
-
-A tenant runs no server: its control-plane state is a cell, three to five
-replicas on cell-host nodes of several operators. It needs, from the stack,
-every tenant on its own isolated store with its Raft log under the tenant's
-key, replicas that join only with fresh attestation and take state from the
-group, placement by operator, site, vendor and jurisdiction, and tenant
-export and import; and from the network, the cell-host role and a
-`cell-location` record. A tenant that loses every administrator and its
-recovery shares loses its cell: no operator can open it.
-
-Device first contact in P2P mode: the device names its tenant by its tenant
-image or enrolment code; the gateway routes it to the cell's site by the
-`cell-location` record. A device on a generic image without an enrolment code
-is refused: a claim alone never delivers a device to anyone.
+| Local or Hybrid tenant on the `raft` rung | P2P | Replica replacement: cell-host replicas join one at a time, then the self-run replicas leave |
+| Local or Hybrid tenant on another rung | P2P | The stack's tenant export and import into a new cell |
+| P2P | Local or Hybrid | Replica replacement in the other direction, each self-run replica needing the tenant's share quorum |
