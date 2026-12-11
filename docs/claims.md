@@ -1,0 +1,104 @@
+# letstrust.net — Claims, capability records and manifests
+
+> **Status: NORMATIVE** · Scope: rows `capability-records`, `verifier-admission`, `manifest-publication`
+> Conflicts with this document are defects. Fix them here first.
+> The attestation manifest (its schema, the claim registry, the four classes, appraisal, signing and selective disclosure) is the stack's: go-xkms owns it and go-trusted-platform serves it at each workload's endpoint. This page states how the network uses it. Device pre-registration claims are a platform feature in every mode and are not specified here.
+
+---
+
+## 1. Classes
+
+Every claim carries the class of the proof behind it, derived by the Verifier,
+never asserted by an author:
+
+| Class | Proof |
+|---|---|
+| `measured` | Hardware-rooted evidence appraised against signed reference values |
+| `verified` | Checked cryptographically by the Verifier (a signature, a chain) |
+| `endorsed` | Signed by a named third party, or a checkable public record (a FIPS validation, a cloud's instance identity) |
+| `declared` | Signed by the provider or application owner; nobody can check it |
+
+A derived claim takes the weakest class of its inputs.
+
+## 2. What the network adds
+
+- **Capability records** (§3): a node-level projection of an affirming
+  appraisal, the source of roles, placement labels and search attributes.
+- **Verifier admission** (§4): which Verifiers' countersignatures make a
+  listing.
+- **Mandatory listing claims** (§5): what a listed service must disclose
+  publicly.
+- **Consequences of false claims** (§6).
+
+## 3. Capability record
+
+Object type `capability-record`, signed by the Verifier that produced the
+attestation result, issued on every affirming appraisal of an admitted node.
+
+| Field | Source | Class |
+|---|---|---|
+| `node`, `operator` | The admission certificate | `verified` |
+| `attestation_result` | The Verifier | — |
+| `platform_class`, `hardware_vendor`, `processor_generation`, `tcb`, `node_image_measurement` | Appraised evidence | `measured` (or `endorsed` for the upper layers of a cloud provider's vTPM inside a confidential VM, [admission.md](admission.md) §4) |
+| `manifest_head` | The node's current manifest head digest | — |
+| `trust_root` | The trust-root entry the evidence chain ended at | `verified` |
+| `role_keys` | Each role key's digest and custody class, from key-attestation evidence of its custody boundary ([roles.md](roles.md) §4) | `measured` or `verified` |
+| `endorsed` group | Provider-signed placement facts a cloud signs (instance type, region) | `endorsed` |
+| `resource_record` | Digest of the node's current resource record (statements: capacity, site, jurisdiction, custody class) | `declared` |
+| `issued_at`, `expires_at` | The Verifier; never longer than the result's validity | — |
+
+Rules: an attribute the evidence does not support is absent, never defaulted;
+a record whose result is no longer affirming, or past `expires_at`, is void
+(no label, no role, no search attribute); each attested field and each stated
+attribute is one placement label of the same name, stated ones marked as
+stated. Refusals, typed: signer not an admitted Verifier; signer's operator in
+the node's own related group (`verifier-not-independent`); result unknown or
+not affirming; class not on the qualifying list; trust root not active;
+resource record not current; expired.
+
+Independence: a capability record counts only when signed by an admitted
+Verifier whose operator is in a different related group from the node's.
+Appraisals at admission and on each refresh are assigned by the checkpoint
+among such Verifiers, as probes are ([reputation.md](reputation.md) §4).
+
+## 4. Verifier admission
+
+- Anyone may run a Verifier. The network's admitted Verifiers are a seat
+  role ([roles.md](roles.md)); admission and removal are logged entries.
+- A manifest head is published as a listing only with a countersignature from
+  an admitted Verifier whose operator differs from the listing's operator,
+  and with its transparency-log receipt.
+- A removed Verifier's countersignatures void the heads they countersigned
+  from the removal entry on.
+- Consumers may always use their own Verifier; key release to a provider node
+  is always bound to the consumer's own appraisal.
+
+## 5. Mandatory claims and disclosure
+
+A listing's head must carry, at level `public`: platform class; confidential
+class or `none`; Secure Boot state; node-image release and patch age;
+isolation class; exceptions count; every key's storage, locality and
+validation; secrets custody; firmware owner; provider and region where a cloud
+is used; operator and jurisdiction (declared); the trust-boundary statement;
+evidence age.
+
+| Level | Audience | Default content |
+|---|---|---|
+| `public` | Anyone | The mandatory claims above and the network's reputation figures |
+| `member` | An authenticated network identity; the request is logged | Only what the provider opts to share with members |
+| `party` | The provider's customers and the auditors they name | Exact versions and digests, TCB values, SBOM digest, provenance, raw evidence bundles, raw logs |
+
+Exact versions are customer-only by default so that a listing does not hand
+an attacker a map of every provider's unpatched components; a provider may
+opt to share them with all members. The head always carries the salted digest
+of every claim, so a withheld claim is visibly withheld and cannot be changed
+later.
+
+## 6. False claims
+
+| Class | Caught by | Consequence |
+|---|---|---|
+| `measured`, `verified` | Anyone's re-verification of the bundle against the logged head | The countersigning Verifier is removed by rule; its heads are void; the node's capability record is void; roles lapse; consumers' call policies close connections |
+| `endorsed` | The endorser's record changes, or the binding is shown wrong | The claim drops at the next refresh |
+| `declared` | A complaint with evidence, or a contradiction with a measured claim the catalog flags automatically | A `delisting` ballot; the provider's dispute component; liability per the provider and consumer terms |
+| Any | Two heads with one serial (equivocation) | Proof anyone can publish; the listing is delisted by rule |
