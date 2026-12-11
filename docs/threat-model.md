@@ -37,8 +37,12 @@
 | A coalition of providers storing secure blocks | Pool the blocks they hold; correlate timing | Reach `k` fragments of an object while each stays within the placement limits; tell real blocks from decoys; name the owner from the blocks |
 | A token issuer or relay | Learn an owner's volume and timing | Link a token or a relayed block to the blocks it stored |
 | A hostile Verifier | Countersign a false head | Escape detection by anyone re-verifying the bundle; keep its seat after the proof |
+| A hostile index node | Omit or delay results; learn queries | Forge a result; hide a record from a client that asks a second index node |
+| A hostile gateway | Drop first contact; see enrolment codes in transit to itself; refer to its own site | Forge a referral outside its seat certificate; choose bootstrap contacts outside the checkpoint sample |
+| A CA-issuer quorum that misissues | Issue an admission certificate without an affirming appraisal | Make a peer accept it without an `admission` entry under a co-signed checkpoint; admit one uniqueness value twice (the first in log order counts) |
+| A thief of one role key | Sign as that role until revoked | Act beyond that role's threshold; sign after the revoking checkpoint |
 | A network attacker | Flood, spoof sources, hijack routes | Impersonate a service; forge a record; make network nodes amplify toward a victim |
-| letstrust.net itself | Run sites, log nodes, Verifiers and seats; propose ballots | Rewrite the log unseen; change a score or outcome against the recount; add a trust root after the bootstrap phase without a vote |
+| letstrust.net itself | Run sites, log nodes, Verifiers and seats; propose ballots; hold the five genesis council seats, which count as one party with it until the first council `seat` outcome ([trust-roots.md](trust-roots.md) §5) | Rewrite the log unseen **[confirm]**; change a score or outcome against the recount; add a trust root after the bootstrap phase without a vote |
 | A compromised security council (3 of 5) | Quarantine roots, suspending nodes | Add trust; keep a quarantine past an unratified ballot |
 
 ## 3. Which page defends what
@@ -49,7 +53,7 @@
 | Compromised vendor root | Council quarantine, ratification, effect on nodes | [trust-roots.md](trust-roots.md) |
 | Statement shown as fact | Classes, capability records, mandatory claims | [claims.md](claims.md), [posture-search.md](posture-search.md) |
 | Provider reads a consumer's workload | Hosting rules: confidential units only on confidential hosts; consumer's own appraisal before key release | [roles.md](roles.md) |
-| Split view of the log | Co-signers with `2t − n > f`; checkpoint gossip | [architecture.md](architecture.md) §8 |
+| Split view of the log | Co-signers with `2t − n > f`; checkpoint consistency proofs and the `log-fork` proof | [architecture.md](architecture.md) §8, §8a |
 | Score or tally manipulation | Deterministic rules, publisher threshold, recompute and fault proof | [reputation.md](reputation.md), [voting.md](voting.md) |
 | Self-dealing and collusion | Related groups, caps, reciprocity discount, random probe assignment | [reputation.md](reputation.md) §6 |
 | Sybil voting | Identity-based electorates with tenure and reputation floors; snapshot | [voting.md](voting.md) §3, §11 |
@@ -64,6 +68,12 @@
 | Secure-storage reconstruction, owner tracing | AONT-RS threshold, placement limits, decoys, anonymous tokens, oblivious relay | [secure-storage.md](secure-storage.md) |
 | Loss of the manifest | Hardware, network-encrypted, peer-split and printable backups | [secure-storage.md](secure-storage.md) §8 |
 | Misuse of funds | Funds held by a payment service; network issues instructions only from final logged outcomes | [funded-features.md](funded-features.md) |
+| Hostile index node | Ask at least two index nodes of different operators; verify every returned record | [posture-search.md](posture-search.md) §3 |
+| Hostile gateway | Referral key certified by the network CA for the gateway seat; bootstrap contacts sampled from the checkpoint | [ingress.md](ingress.md) §2, [directory.md](directory.md) §6 |
+| Misissued admission certificate | Peers accept a certificate only with its `admission` entry under a co-signed checkpoint and no later suspension or revocation; first in log order counts | [admission.md](admission.md) §6 |
+| Role-key compromise | `role-key-change` entry signed by the holder's operator administrators, logged, effective at its checkpoint; signatures by the old key after that checkpoint are refused; the custody rule limits extraction | [roles.md](roles.md) §4 |
+| Rollback of a node's stored state | Agent state rebuilt from the directory and log at a co-signed checkpoint; spent sets and last-seen checkpoint kept in the stack's store with a monotonic counter bound to the attestation report; a Verifier refuses a store older than the staleness bound | [architecture.md](architecture.md) §4, [trust-roots.md](trust-roots.md) §7 |
+| Metadata on the public log | Votes public by design; usage summaries optional (decline earns nothing); exact versions `party` only; the list of what is public in §4 | [reputation.md](reputation.md) §9, [voting.md](voting.md) §9 |
 | Cross-network confusion | Network ID in every signature; disjoint trust roots | [signed-objects.md](signed-objects.md), [trust-roots.md](trust-roots.md) §8 |
 
 ## 4. Out of scope
@@ -74,3 +84,13 @@
 - A global network observer correlating an owner's traffic timing with providers' (secure storage reduces it by relay and jitter, does not prevent it).
 - Availability of any single provider.
 - Legal disputes between providers and consumers beyond the network's record.
+- Linking an account's votes, usage pairs and admissions from the public log
+  is possible by design. Public on the log: every vote with its voter; usage
+  summaries with their consumer identity digest; admissions with their
+  attested attributes; declared jurisdictions; account, authenticator and
+  affiliation entries.
+- Classical signatures where no post-quantum form exists yet, as
+  [signed-objects.md](signed-objects.md) §8 lists them: FIDO2 assertions
+  (countersigned by the account key), transport certificates until
+  post-quantum certificates, blind storage tokens, and hardware evidence
+  chains **[confirm]**.

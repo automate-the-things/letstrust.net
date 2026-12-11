@@ -40,12 +40,13 @@ network's.
 
 | Step | What happens | Page |
 |---|---|---|
-| Publish | A `service-record` with the service identity, endpoints, serving nodes, the computing class and the manifest head with its countersignature and log receipt | [directory.md](directory.md) |
+| Publish | A `service-record` with the service identity, endpoints, serving nodes, the computing class and the manifest head with its countersignature and log receipt. Its expiry follows the directory's maximum for the kind, and its owner renews it before then | [directory.md](directory.md) §2 |
+| Upgrade | A new signed policy and image digest is published as a new `service-record` sequence. Standbys are upgraded first and keep the previous measurement until the primary switches; a standby's launch measurement is checked for equality with the primary's per record sequence | [peering.md](peering.md) §3 |
 | Discover | Posture search over the manifest claims | [posture-search.md](posture-search.md) |
 | Consume | The consumer's own Verifier appraises the serving node and the launch measurement; the session is bound to the manifest; the consumer's keys (if any) are released bound to both | [claims.md](claims.md) |
 | Replicate | Under a peering agreement, to standby units at a peer site | [peering.md](peering.md) |
 | Meter | Usage records per consumer, with the service's registered usage dimensions | [resource-offering.md](resource-offering.md) §5 |
-| Withdraw | The record expires or is withdrawn; a failed verdict or a delisting removes it from search at the checkpoint that shows it | [reputation.md](reputation.md) §8 |
+| Withdraw | The record expires or its owner withdraws it with a tombstone ([directory.md](directory.md) §3); a failed verdict or a delisting removes it from search at the checkpoint that shows it | [reputation.md](reputation.md) §8 |
 
 ## 4. Catalogue
 

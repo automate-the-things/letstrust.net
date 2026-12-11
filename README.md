@@ -7,7 +7,7 @@ Providers admit nodes on hardware roots of trust. What a node is gets proven by 
 Three things are trusted, and anyone can check each of them:
 
 - **Hardware.** A node is admitted only if its evidence chains to an active root in the network's trust-root set, and one hardware root is admitted once per network. After the genesis seed, the operators decide by vote what is in the set.
-- **The transparency log.** Every effect (an admission, a record digest, a vote, an outcome, a score snapshot, a delisting) is a signed entry, and it counts only under a checkpoint co-signed by independent co-signers.
+- **The transparency log.** Every effect (an admission, a record digest, a vote, an outcome, a score snapshot, a delisting) is a signed entry, and it counts only under a checkpoint co-signed by independent co-signers **[confirm]**.
 - **Deterministic rules.** Governed lists, trust roots, scores and vote outcomes are pure functions of the log, with commands that recompute them.
 
 Nothing a node says about itself is trusted; statements are shown as statements. The network has no token, no coin and no blockchain ledger.

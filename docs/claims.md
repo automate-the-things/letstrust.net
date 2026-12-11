@@ -39,9 +39,10 @@ attestation result, issued on every affirming appraisal of an admitted node.
 |---|---|---|
 | `node`, `operator` | The admission certificate | `verified` |
 | `attestation_result` | The Verifier | — |
-| `platform_class`, `hardware_vendor`, `processor_generation`, `tcb`, `node_image_measurement` | Appraised evidence | `measured` (or `endorsed` for a cloud provider's vTPM register) |
+| `platform_class`, `hardware_vendor`, `processor_generation`, `tcb`, `node_image_measurement` | Appraised evidence | `measured` (or `endorsed` for the upper layers of a cloud provider's vTPM inside a confidential VM, [admission.md](admission.md) §4) |
 | `manifest_head` | The node's current manifest head digest | — |
 | `trust_root` | The trust-root entry the evidence chain ended at | `verified` |
+| `role_keys` | Each role key's digest and custody class, from key-attestation evidence of its custody boundary ([roles.md](roles.md) §4) | `measured` or `verified` |
 | `endorsed` group | Provider-signed placement facts a cloud signs (instance type, region) | `endorsed` |
 | `resource_record` | Digest of the node's current resource record (statements: capacity, site, jurisdiction, custody class) | `declared` |
 | `issued_at`, `expires_at` | The Verifier; never longer than the result's validity | — |
@@ -50,9 +51,15 @@ Rules: an attribute the evidence does not support is absent, never defaulted;
 a record whose result is no longer affirming, or past `expires_at`, is void
 (no label, no role, no search attribute); each attested field and each stated
 attribute is one placement label of the same name, stated ones marked as
-stated. Refusals, typed: signer not an admitted Verifier; result unknown or
+stated. Refusals, typed: signer not an admitted Verifier; signer's operator in
+the node's own related group (`verifier-not-independent`); result unknown or
 not affirming; class not on the qualifying list; trust root not active;
 resource record not current; expired.
+
+Independence: a capability record counts only when signed by an admitted
+Verifier whose operator is in a different related group from the node's.
+Appraisals at admission and on each refresh are assigned by the checkpoint
+among such Verifiers, as probes are ([reputation.md](reputation.md) §4).
 
 ## 4. Verifier admission
 

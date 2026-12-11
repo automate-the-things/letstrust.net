@@ -10,21 +10,23 @@
 
 | | Trusted computing | Confidential computing |
 |---|---|---|
-| Root | A TPM 2.0 (discrete or firmware) with a vendor endorsement chain; on small devices a DICE chain | The processor: AMD SEV-SNP, Intel TDX, Arm CCA realms; Arm TrustZone for secure-world services |
+| Root | A TPM 2.0 (discrete or firmware) with a vendor endorsement chain; on small devices a DICE chain | The processor: AMD SEV-SNP, Intel TDX, Arm CCA realms |
 | Evidence | TPM quote over PCRs, the TCG event log, Secure Boot variables, the IMA list, the node agent's launch register | The processor's signed report (SEV-SNP report, TDX quote, CCA token) binding the launch measurement and report data; an in-guest register or vTPM for later events |
 | Proves | What firmware, boot chain, kernel, modules and images booted and were launched; that keys are held in the TPM | All of that for the guest, plus: the guest's memory and registers are encrypted and integrity-protected from the host, hypervisor and operator |
 | Does not prove | That the operator, host or hypervisor cannot read memory or alter the running system: they are inside the trusted base | Freedom from side channels the vendor has not mitigated; availability; correct behaviour of measured code |
 | Trust boundary statement (manifest) | memory versus node operator: `can-read` | memory versus node operator: `none` (when the debug state is off and the class is measured) |
-| Class values (registry of evidence formats) | `tpm`, `dice` | `sev-snp`, `tdx`, `cca`, `trustzone` |
-| Cloud variant | A cloud vTPM register: upper layers `endorsed`, never `measured` | Cloud SEV-SNP or TDX: the processor report is `measured`; a provider paravisor vTPM is named in `vtpm.boundary` |
+| Class values (registry of evidence formats) | `tpm`, `dice` | `sev-snp`, `tdx`, `cca` |
+| Cloud variant | None: a cloud vTPM qualifies only inside a confidential VM | Cloud SEV-SNP or TDX: the processor report is `measured`; a provider paravisor vTPM is named in `vtpm.boundary`, and its upper-layer claims are `endorsed`, never `measured` ([admission.md](admission.md) §4) |
+
+Arm TrustZone is neither family: it is the secure-world class `trustzone` (§2).
 
 ## 2. Node classes and roles
 
 | Node class | Rule roles it may hold |
 |---|---|
-| Trusted (`tpm`, `dice`) | Directory, index, prober, `trusted-host`, storage, network and relay offers, and every seat whose key meets the custody rule through a TPM-bound policy |
+| Trusted (`tpm`, `dice`) | Directory, index, prober, `trusted-host`, storage, network and relay offers, and every seat whose key meets the custody rule through a TPM-bound policy **[confirm]** |
 | Confidential (`sev-snp`, `tdx`, `cca`) | Everything a trusted node may hold, plus `confidential-host` and `cell-host` |
-| Secure-world (`trustzone`) | Key-holding trusted services sized for a trusted application (signing, sealing); never general workloads |
+| Secure-world (`trustzone`) | `secure-world-host` ([roles.md](roles.md) §1): key-holding trusted services sized for a trusted application (signing, sealing); never general workloads |
 
 ## 3. Workload classes
 
@@ -32,7 +34,7 @@
 |---|---|---|
 | `confidential` | `confidential-host` nodes only | Any workload, including plaintext processing, key-holding services, tenant cells, peering replicas of confidential services |
 | `trusted` | `trusted-host` or `confidential-host` nodes | Workloads whose consumer accepts that the operator can read memory: public services, ciphertext-only storage and relays, batch jobs on public data, build and test runners whose inputs are public |
-| `secure-world` | `trustzone` nodes | Small trusted applications the platform's secure-world interface hosts |
+| `secure-world` | `secure-world-host` nodes (`trustzone`) | Small trusted applications the platform's secure-world interface hosts |
 
 Default: a consumer's unit is `confidential` unless its requirement profile
 ([posture-search.md](posture-search.md)) names `trusted` explicitly. A
@@ -45,7 +47,7 @@ limited to keys the consumer's policy marks as operator-visible.
 | GPU class | Evidence | Memory versus operator |
 |---|---|---|
 | `gpu-confidential` | The GPU's own attestation report, bound to the confidential VM's report, appraised by a registered GPU evidence format | `none` |
-| `gpu-trusted` | The GPU's firmware inventory in the node's launch register (`reported`) on a trusted or confidential node | `can-read` |
+| `gpu-trusted` | The GPU's firmware inventory in the node's launch register on a trusted or confidential node: the launch-register entry is `measured`, the inventory values themselves `declared` | `can-read` |
 
 A GPU is offered only as part of a node's capability record; its class is the
 weaker of the node's class and the GPU's.

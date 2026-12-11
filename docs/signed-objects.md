@@ -8,15 +8,21 @@
 
 ## 1. Network identity
 
-- The genesis document holds the network name, the genesis key set, the
-  seeded trust-root set ([trust-roots.md](trust-roots.md) §2), the first
-  governed lists and the first security council. Its hash, with its hash
-  algorithm, is the network ID.
+- The genesis document holds the network name; the genesis key set with its
+  size and threshold; the network CA root certificate, whose key comes from a
+  `threshold-ca` key generation among the genesis CA-issuer holders, and its
+  issuance quorum ([admission.md](admission.md) §6); the first holders of
+  every seat (log node, co-signer with the co-signer threshold, CA issuer,
+  Verifier, gateway, token issuer, and the five security council seats held by
+  letstrust.net's named custodians, [trust-roots.md](trust-roots.md) §5); the
+  seeded trust-root set ([trust-roots.md](trust-roots.md) §2); the first
+  governed lists; and the first value of every governed parameter (§8). Its
+  hash, with its hash algorithm, is the network ID.
 - The network ID is bound into every signature, every handshake and the
   checkpoint origin line. An object from another network never verifies here.
-- A key-set change is signed by the previous key set's threshold and logged,
-  so a client that was offline walks the chain forward from any key set it
-  holds.
+- A key-set change is signed by the previous key set's threshold and logged
+  **[confirm]**, so a client that was offline walks the chain forward from any
+  key set it holds.
 
 ## 2. The envelope
 
@@ -39,18 +45,45 @@ Protected header, every field required:
 - **Hybrid signatures.** The default suite is a composite of a classical and
   an ML-DSA signature, carried as one COSE signature under the composite
   algorithm identifier at its pinned revision; until that identifier is final,
-  as two COSE_Sign1 signatures over the same payload in a COSE_Sign structure,
-  both required **[confirm: the composite identifier's status at the pinned
-  revision]**.
+  as a COSE_Sign with two COSE_Signature entries over the same payload, each
+  with its own `alg` and `kid`, both required; the private labels are in the
+  body's protected header **[confirm: the composite identifier's status at the
+  pinned revision]**.
 - Verifiers check the bytes as received and never re-encode.
 - An unknown protected-header label is a verification failure; an unknown
   unprotected label is ignored.
 - A signature by a person's FIDO2 authenticator is carried as a WebAuthn
   assertion whose challenge is the digest of the payload; `alg` names that
-  form. Such a signature is classical until authenticators support a
-  post-quantum suite; objects a person signs that carry lasting effect (votes,
-  pledges, acceptances) are countersigned by the account's hybrid key held in
-  the stack's KMS.
+  form with the private value `-70010` (WebAuthn assertion). Such a signature
+  is classical until authenticators support a post-quantum suite; objects a
+  person signs that carry lasting effect (votes, pledges, acceptances) are
+  countersigned by the account's hybrid key held in the stack's KMS
+  **[confirm]**.
+
+### 2.1 Verification order
+
+A verifier runs these steps in order; each failure refuses the object with a
+typed error.
+
+1. Decode the protected header; refuse an unknown label.
+2. The network ID equals the verifier's.
+3. The `typ` is known and its major is supported.
+4. The `alg` is on the suite list at the reference checkpoint.
+5. The `kid` resolves to a key bound at the reference checkpoint: the
+   checkpoint the object names, else the verifier's latest co-signed one.
+   For an account, the authenticator and the account key must both be bound
+   in the fold at that checkpoint (§6).
+6. The signer is authorised for the `typ` at that checkpoint, as §5's Signer
+   column states.
+7. Every signature verifies over the bytes as received: both components of a
+   hybrid signature, and for a person both the authenticator assertion and
+   the account-key countersignature.
+8. Decode the payload and check its bounds (§3).
+9. Check `expires_at` and `sequence` (§4).
+10. Check the log receipt where §5 requires one.
+
+A later revocation of a key voids only the objects whose reference checkpoint
+is after it.
 
 ## 3. Schema rule
 
@@ -77,20 +110,29 @@ Protected header, every field required:
 | Type | Signer | Stored in | Page |
 |---|---|---|---|
 | `genesis` | Genesis key set | Published; its hash is the network ID | §1 |
-| `key-set-change` | Previous key set threshold | Log | §1 |
+| `key-set-change` | Previous key set threshold **[confirm]** | Log | §1 |
+| `genesis-countersignature` | Genesis key set threshold, over an outcome digest; ends the ballot's "Awaiting countersignature" state | Log | [voting.md](voting.md) §4, [trust-roots.md](trust-roots.md) §3 |
+| `account`, `authenticator-added`, `authenticator-removed`, `account-key` | An administrator authenticator of the account, countersigned by the account key | Log | [admission.md](admission.md) §1 |
+| `account-recovered` | The account's recovery-share quorum | Log | [admission.md](admission.md) §1 |
+| `affiliation-declared` | An administrator of each account joined | Log | [admission.md](admission.md) §2 |
+| `affiliation-merged` | Each publisher, from a related-group rule or a `dispute-outcome`; counts at the publisher threshold | Log | [admission.md](admission.md) §2, [reputation.md](reputation.md) §6 |
 | `admission-request` | Operator administrator | Sent to the CA; digest logged | [admission.md](admission.md) |
 | `node-record` | Node | Directory | [directory.md](directory.md) |
 | `service-record`, `resource-record` | Owner (operator or tenant) | Directory | [directory.md](directory.md) |
 | `capability-record` | Verifier | Directory; digest logged | [claims.md](claims.md) §3 |
 | `attestation-manifest` (head) | Verifier countersignature | Directory, with log receipt | [claims.md](claims.md) §4 |
 | `plugin-listing` | Publisher | Directory | [posture-search.md](posture-search.md) |
-| `site-list` | Genesis or current key set | Directory, images, configuration | [ingress.md](ingress.md) §5 |
-| `site-referral` | Gateway | Sent to the client | [ingress.md](ingress.md) §2 |
-| `announce-permit` | Role authority (outcome of the gateway seat) | Sent to the gateway | [ingress.md](ingress.md) §3 |
+| `trust-root-list` | Publishers' threshold, at each co-signed checkpoint; equals the fold for one purpose | Directory, with its checkpoint | [trust-roots.md](trust-roots.md) §7 |
+| `role-key-change` | The seat holder's operator administrators | Log; effective at its checkpoint | [roles.md](roles.md) §4 |
+| `site-list` | Genesis or current key set **[confirm]**; carries the `key-set-change` chain from the genesis key set | Directory, images, configuration | [ingress.md](ingress.md) §5 |
+| `site-referral` | Gateway referral key, certified by the network CA | Sent to the client | [ingress.md](ingress.md) §2 |
+| `announce-permit` | Publisher threshold, over the gateway's current `seat` outcome in the fold at a co-signed checkpoint; names the gateway node and that checkpoint; expires within the governed permit lifetime (first value one hour) | Sent to the gateway | [ingress.md](ingress.md) §3 |
+| `log-fork` | Anyone; carries two co-signed checkpoints of one size with different roots, or a failed consistency proof | Log; shown on the network status | [architecture.md](architecture.md) §8a |
 | `usage-record` | Provider node, countersigned by the consumer | Parties; a verifiable log | [reputation.md](reputation.md) §3 |
-| `usage-summary` | Provider node, countersigned by the consumer | Log | [reputation.md](reputation.md) §3 |
+| `usage-summary` | Provider node, countersigned by the consumer; for secure storage, by the token issuer over the redeemed tokens' totals | Log | [reputation.md](reputation.md) §3, [secure-storage.md](secure-storage.md) §6a |
 | `probe-batch` | Prober | Log | [reputation.md](reputation.md) §3 |
 | `score-snapshot` | Each publisher ([roles.md](roles.md)) | Log | [reputation.md](reputation.md) §5 |
+| `dispute-outcome` | Outcome of a `complaint` or `dispute` ballot | Log | [reputation.md](reputation.md) §6, [voting.md](voting.md) §8 |
 | `ballot` | Proposer | Log | [voting.md](voting.md) |
 | `sponsorship` | Sponsor | Log | [voting.md](voting.md) §4 |
 | `vote` | Voter | Log | [voting.md](voting.md) §5 |
@@ -100,17 +142,24 @@ Protected header, every field required:
 | `delist` | Outcome of a delisting ballot, or a rule | Log | [reputation.md](reputation.md) §8 |
 | `project-registration` | Maintainer set | Log | [funded-features.md](funded-features.md) §2 |
 | `feature-proposal`, `pledge`, `work-claim`, `delivery`, `acceptance`, `payout-reference`, `refund-reference` | As [funded-features.md](funded-features.md) states | Log | [funded-features.md](funded-features.md) |
+| `out-of-scope` | Maintainer threshold, with a reason | Log | [funded-features.md](funded-features.md) §3 |
+| `claim-release` | The claiming developer | Log | [funded-features.md](funded-features.md) §5 |
+| `delivery-refusal` | Maintainer threshold, with a reason | Log | [funded-features.md](funded-features.md) §6, §7 |
+| `payout-instruction` | An outcome: each publisher, counting at the publisher threshold | Log; sent to the payment service | [funded-features.md](funded-features.md) §9 |
 | `offer-record` | Operator | Directory | [resource-offering.md](resource-offering.md) §2 |
-| `cell-location` | The tenant's cell | Directory | [modes.md](modes.md) §4 |
+| `cell-location` | The tenant account key, used inside the cell | Directory | [modes.md](modes.md) §4 |
 | `requirement-profile` | Tenant administrator threshold | Tenant; digest logged | [posture-search.md](posture-search.md) §4 |
 | `peering-agreement` | Both parties' administrator thresholds | Parties; digest logged | [peering.md](peering.md) §1 |
 | `failover-decision` | Health quorum or the owner's administrator threshold | Log | [peering.md](peering.md) §4 |
 | `failover-drill` | The owner and the peer | Log | [peering.md](peering.md) §5 |
 | `erasure-statement` | The peer environment's measured erasure routine | Log | [peering.md](peering.md) §6 |
 | `contribution-notice` | Publishers' threshold | Log; sent to the group | [contribution-rule.md](contribution-rule.md) §6 |
-| `storage-lease` | Per-object capability key | Provider; batch digest logged | [secure-storage.md](secure-storage.md) §9 |
+| `storage-lease` | Per-object capability key | Provider; batch digest logged as `lease-batch` | [secure-storage.md](secure-storage.md) §9 |
 | `erasure-claim` | Node's measured erasure routine | Log (digest) | [secure-storage.md](secure-storage.md) §9 |
-| `storage-token` | Token issuer (blind) | Redeemed at the provider; spent set kept by providers | [secure-storage.md](secure-storage.md) §6 |
+| `storage-token` | Token issuer (blind) | Redeemed at the one provider whose node ID the owner put in the blinded message; that provider refuses a token not bound to it and keeps its own spent set | [secure-storage.md](secure-storage.md) §6, §6a |
+| `token-issuer-key` | Token issuer, for one epoch | Log; providers accept only keys in the fold | [secure-storage.md](secure-storage.md) §6a |
+| `storage-issuance` | Token issuer, each epoch, per related group | Log | [secure-storage.md](secure-storage.md) §6a |
+| `repair-record` | The owner's agent | Sealed to the repair service the owner names; never in the directory or the log | [secure-storage.md](secure-storage.md) §7 |
 | `rate-hint` | Gateway | Exchanged between gateways; not logged | [ddos-protection.md](ddos-protection.md) §5.8 |
 
 ## 6. Log entry kinds
@@ -122,40 +171,72 @@ refuses an unknown kind or major.
 
 | Kind | Body | Effect |
 |---|---|---|
+| `key-set-change`, `genesis-countersignature` | As §5 | §1, [trust-roots.md](trust-roots.md) §3 |
+| `account`, `authenticator-added`, `authenticator-removed`, `account-key`, `account-recovered` | Account ID; authenticator credential digest (with its attestation certificate digest) or account-key digest; signer | [admission.md](admission.md) §1 |
+| `affiliation-declared`, `affiliation-merged` | The accounts joined, reason class | [admission.md](admission.md) §2 |
 | `admission`, `admission-revoked`, `admission-suspended` | Admission certificate digest, operator, hardware-root uniqueness value, attested attributes | [admission.md](admission.md) |
+| `admission-reinstated` | Admission certificate digest, verdict digest, trust root | [admission.md](admission.md) §3 |
+| `ca-ceremony` | Kind (`dkg`, `refresh` or `reshare`), participants, group key digest | [admission.md](admission.md) §6 |
 | `capability-digest` | Capability record digest | [claims.md](claims.md) |
+| `record-published` | Kind, owner, name, sequence, record digest; appended by the publisher when it puts an `offer-record`, `service-record`, `resource-record`, `attestation-manifest` or `plugin-listing` | [posture-search.md](posture-search.md) §1 |
 | `verifier-admitted`, `verifier-removed` | Verifier identity and operator | [roles.md](roles.md) |
+| `role-key-change` | Seat, old and new key digests, signer | [roles.md](roles.md) §4 |
+| `log-fork` | As §5 | [architecture.md](architecture.md) §8a |
 | `ballot`, `sponsorship`, `vote`, `outcome` | As §5 | [voting.md](voting.md) |
 | `quarantine`, `quarantine-lapsed` | Trust-root digest, reason class | [trust-roots.md](trust-roots.md) |
 | `probe-batch`, `usage-summary`, `score-snapshot`, `dispute-outcome` | As §5 | [reputation.md](reputation.md) |
 | `delist`, `delist-lifted` | Subject, reason class, term | [reputation.md](reputation.md) §8 |
-| `project-registration`, `feature-proposal`, `pledge`, `work-claim`, `delivery`, `acceptance`, `payout-reference`, `refund-reference` | As §5 | [funded-features.md](funded-features.md) |
+| `project-registration`, `feature-proposal`, `pledge`, `work-claim`, `delivery`, `acceptance`, `payout-reference`, `refund-reference`, `out-of-scope`, `claim-release`, `delivery-refusal`, `payout-instruction` | As §5 | [funded-features.md](funded-features.md) |
 | `peering-agreement` (digest), `failover-decision`, `failover-drill`, `erasure-statement` | As §5 | [peering.md](peering.md) |
 | `requirement-profile` (digest) | As §5 | [posture-search.md](posture-search.md) |
 | `contribution-notice`, `contribution-frozen`, `contribution-restored` | Group, class, epoch | [contribution-rule.md](contribution-rule.md) |
+| `storage-issuance` | Token issuer, related group, class, byte-epochs issued, epoch; folded into `allocated` | [secure-storage.md](secure-storage.md) §6a, [contribution-rule.md](contribution-rule.md) §1 |
+| `token-issuer-key` | Token-issuer seat, epoch, public key | [secure-storage.md](secure-storage.md) §6a |
+| `lease-batch` | Digest of a provider's batch of `storage-lease` objects for one epoch | [secure-storage.md](secure-storage.md) §9 |
+| `erasure-claim` (digest) | As §5 | [secure-storage.md](secure-storage.md) §9 |
 
 An effect counts only under a checkpoint co-signed by the governed co-signer
-threshold.
+threshold. A signature by an account (a vote, a pledge, an acceptance) counts
+only if its authenticator is an administrator of the account and its account
+key is bound, both in the fold of these entries at the checkpoint it is
+verified against (§2.1 step 5); related groups are the fold of the account
+and affiliation entries at a checkpoint.
 
 ## 7. Transport
 
 - QUIC (RFC 9000) with TLS 1.3, hybrid ML-KEM key exchange through the
-  stack's QUIC configuration. Peer authentication is the admission
-  certificate; until the TLS stack supports post-quantum certificates, a
-  classical certificate is used with a post-quantum signature over the
-  session's exporter value sent as the first message, and a session without
-  it is closed **[confirm: the Go standard library's post-quantum certificate
-  status at build time]**.
+  stack's QUIC configuration.
+- **Who authenticates.** Node-to-node protocols authenticate both sides with
+  the admission certificate, accepted only as [admission.md](admission.md) §6
+  states. First-contact protocols on anycast authenticate the server only.
+  Account and administrator sessions authenticate the client with the account
+  key or a WebAuthn assertion over the exporter value. Device sessions use the
+  device's enrolment credential.
+- Until the TLS stack supports post-quantum certificates, a classical
+  certificate is used, and the first message is a signature by the
+  post-quantum key in the peer's admission certificate over the session's
+  exporter value and the network ID; a session without it is closed
+  **[confirm: the Go standard library's post-quantum certificate status at
+  build time]**.
 - One ALPN identifier per protocol major. A node accepts its current and
-  previous major.
+  previous major; the previous major is refused from the epoch
+  [voting.md](voting.md) §7 sets for it.
 
 ## 8. Algorithm agility and limits
 
-- Suites live in the governed suite list; identifiers carry their algorithm;
-  checkpoints are co-signed in every active suite.
+- Suites live in the governed suite list, which holds only hybrid or
+  post-quantum suites; an outcome adding a classical-only suite is refused by
+  the `rule` hook. Identifiers carry their algorithm; checkpoints are
+  co-signed in every active suite **[confirm: a post-quantum C2SP cosignature
+  algorithm]**.
+- Classical exceptions, each listed here and in
+  [threat-model.md](threat-model.md) §4: FIDO2 assertions (countersigned by
+  the account key), transport certificates until post-quantum certificates
+  (§7), blind storage tokens, and hardware evidence chains **[confirm]**.
 - Record sizes, lifetimes, quotas, rate limits, thresholds and periods are
-  governed parameters. First values are set from the stage 0 load tests and
-  voted onto the list.
+  governed parameters. First values are in each network's genesis document:
+  the test network's from the design pages, production's from the stage 0
+  load tests; later changes are by `rule-change`.
 
 ## 9. Proof
 

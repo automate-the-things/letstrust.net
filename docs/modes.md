@@ -49,6 +49,11 @@ several operators.
 | Contribution | A P2P tenant's cell counts as `compute` and `storage` allocation under the contribution rule, or runs under premium |
 | Loss | A tenant that loses every administrator and its recovery shares loses its cell: no operator can open it |
 
+Device and administrator sessions of a P2P tenant end at a site, which relays
+them over the network agent's QUIC to the cell's current leader listed in
+`cell-location`. The cell republishes `cell-location` with a higher sequence
+on every logged membership change.
+
 ## 5. Moves between modes
 
 | From | To | How |

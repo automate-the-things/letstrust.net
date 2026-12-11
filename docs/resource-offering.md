@@ -43,6 +43,8 @@ one per node and class:
 | `site`, `jurisdiction` | `declared` | The operator; contradictions flagged by probes |
 | `posture` | Each claim with its class | The node's manifest head |
 | `arrangements` | — | `barter`, `premium`, or both, with the premium terms reference |
+| `accepts_secure_storage` | `declared` | The operator; boolean, default true. Placement of secure-storage blocks considers only offers with it set ([secure-storage.md](secure-storage.md) §4, §10) |
+| `peering` | `declared` | The operator: whether it accepts peering, and the sites offered ([peering.md](peering.md)) |
 | `capability_record`, `manifest_head` | — | Digests of the records in force |
 
 The record cites the capability record and the manifest head; it never copies
@@ -58,15 +60,31 @@ placement rules the network adds:
 - **Anti-affinity with oneself.** A consumer's replicas are never placed on
   nodes of its own related group (durability, and no self-consumption loops).
 - **Spread.** A stored object's replicas span distinct operators, and at
-  least two sites, as the consumer's redundancy setting asks.
+  least two sites, as the consumer's redundancy setting asks. No one trust
+  root ends the admission chains of more of an object's replicas or
+  fragments than its redundancy tolerates losing (for a dispersed object, at
+  most `n − k` fragments, [secure-storage.md](secure-storage.md) §4), so one
+  trust-root quarantine cannot take out the object. Default redundancy:
+  three replicas over two sites, or 10 + 4 erasure coding.
 - **Proven capacity only.** A node is a candidate only for capacity its
   current proofs cover.
+
+## 3a. Exit
+
+- **Drain.** An operator announces a drain on an offer. Placement moves its
+  replicas within the governed drain window (first value 7 epochs) with no
+  penalty. Withdrawal before the drain completes is penalised
+  ([contribution-rule.md](contribution-rule.md) §7).
+- **Revoked or delisted member.** Its nodes are drained by the network. Its
+  own data enters the frozen state of
+  [contribution-rule.md](contribution-rule.md) §6 (read-only, export always
+  available) until the owner deletes it.
 
 ## 4. Capacity proofs
 
 | Class | Proof |
 |---|---|
-| Storage | **Placement-backed.** Unused offered capacity is filled, at a governed fill ratio, with challenge blocks the network writes (pseudo-random, derived from a seed the assigned probers release only at challenge time); each epoch the assigned probers challenge random blocks and random real replicas for a keyed digest with a deadline. Real replicas replace challenge blocks as consumers place data, so proven capacity is capacity the network has actually written to and read back **[new; confirm the fill ratio's write cost in the stage 0 load tests]** |
+| Storage | **Placement-backed.** Unused offered capacity is filled, at a governed fill ratio, with challenge blocks the network writes. Challenge blocks are PRF(fill key, node, index); the fill key is held by the assigned probers' threshold and never released to the provider. Probers stream the bytes to the node, and that bandwidth is metered as their probe cost. Each epoch the assigned probers challenge random challenge blocks with a fresh nonce, asking for H(nonce ‖ block) within a deadline; a real replica is challenged by a random sub-chunk and Merkle path against the root its consumer registered at placement ([secure-storage.md](secure-storage.md) §7). Real replicas replace challenge blocks as consumers place data, so proven capacity is capacity the network has actually written to and read back **[new; confirm the fill ratio's write cost in the stage 0 load tests]** |
 | Compute, container | A probe launches a small measured unit through the node's placement interface, checks its manifest and a timed workload, then removes it |
 | GPU | As compute, with a measured kernel on the GPU and, for `gpu-confidential`, the GPU's report bound to the VM's |
 | Bandwidth, ingress | Throughput and connection probes from assigned probers of other related groups; median of `k` |
@@ -78,8 +96,9 @@ delivered-versus-stated component and the contribution rule.
 ## 5. Metering
 
 Every allocation is metered by usage records ([reputation.md](reputation.md) §3):
-signed by the provider node, countersigned by the consumer, per class and
-dimension, chained, proved in a verifiable log; per epoch a usage summary per
+signed by the provider node, countersigned by the consumer (for secure
+storage, by the token issuer over the redeemed tokens' totals,
+[secure-storage.md](secure-storage.md) §6a), per class and dimension, chained, proved in a verifiable log; per epoch a usage summary per
 pair is logged unless the consumer declines (a declined summary earns the
 provider no barter credit and no reputation).
 
@@ -102,7 +121,9 @@ The barter balance is a number the network derives; nobody holds it.
   which `g` was the provider and the consumer was outside `g`, over the
   balance horizon (first value 12 months) before `t`; `consumed(g, c, t)` is
   the same with `g` as the consumer. The balance is
-  `served(g, c, t) − consumed(g, c, t)`, in that class's unit.
+  `served(g, c, t) − consumed(g, c, t)`, in that class's unit. Covering a
+  shortfall under the contribution rule draws on it: what remains is
+  `available` ([contribution-rule.md](contribution-rule.md) §6).
 - **Derived, not stored.** It is a fold of countersigned, logged usage
   summaries; there is no account, no stored balance and no entry that sets
   one. Anyone recomputes it with `lt balance <group> --checkpoint <t>`.
@@ -151,7 +172,7 @@ sequenceDiagram
   N->>V: evidence (fresh)
   V-->>D: capability record
   N->>D: offer-record (capacity declared)
-  Pr->>N: fill challenge blocks, challenge random blocks
+  Pr->>N: stream challenge blocks, then challenge random blocks with a fresh nonce
   Pr->>L: probe-batch (capacity proven)
   C->>D: search offers by requirement profile
   C->>V: own appraisal of N

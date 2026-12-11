@@ -39,11 +39,16 @@ initial release.
    deterministic function of the transparency log at a checkpoint, with a
    command that recomputes it.
 5. **Post-quantum by policy.** Signatures use a suite on the governed list,
-   hybrid by default; transport key exchange is hybrid with ML-KEM.
+   which holds only hybrid or post-quantum suites; the classical exceptions
+   are listed in one place ([signed-objects.md](signed-objects.md) §8).
+   Transport key exchange is hybrid with ML-KEM.
 6. **Fail closed.** A check that cannot complete refuses. The stated
    exceptions: a site keeps announcing on its last passing verdict for a
-   governed grace window ([ingress.md](ingress.md) §3), and no accounting
-   state ever deletes stored data ([contribution-rule.md](contribution-rule.md) §6).
+   governed grace window ([ingress.md](ingress.md) §3); an admitted node whose
+   verdict cannot be refreshed because the Verifier is unreachable stays
+   admitted for a governed grace window ([admission.md](admission.md) §3); and
+   no accounting state ever deletes stored data
+   ([contribution-rule.md](contribution-rule.md) §6).
 7. **Standards first.** COSE, C2SP signed notes and checkpoints, RATS and EAT,
    QUIC, ACME; a draft is adopted at one pinned revision.
 8. **Public hygiene.** No address, prefix, AS number or internal host name is
@@ -139,10 +144,10 @@ the log.
 
 | Structure | Holds | Built on | Page |
 |---|---|---|---|
-| Transparency log | Every effect: admissions, record digests, trust-root changes, ballots, votes, outcomes, probe batches, usage summaries, score snapshots, delistings, peering agreements and failovers, pledges, acceptances | The stack's transparency log deployed for the network; `external` entries; checkpoints co-signed | [signed-objects.md](signed-objects.md) §6 |
-| Directory | Signed, expiring records: node, offer, resource, capability, service, manifest head, plugin listing, cell location, site list | A Kademlia overlay run by directory nodes, in this repository | [directory.md](directory.md) |
+| Transparency log | Every effect: accounts, authenticators and affiliations, admissions, record digests (`record-published`), trust-root changes, ballots, votes, outcomes, probe batches, usage summaries, score snapshots, delistings, peering agreements and failovers, pledges, acceptances | The stack's transparency log deployed for the network; `external` entries; checkpoints co-signed | [signed-objects.md](signed-objects.md) §6 |
+| Directory | Signed, expiring records: node, offer, resource, capability, service, manifest head, plugin listing, cell location, site list, trust-root list | A Kademlia overlay run by directory nodes, in this repository | [directory.md](directory.md) |
 | Governed lists | Measurements, qualifying hardware, suites, parameters, resource classes, roles and seats, trust roots, rule sets, ballot kinds | A fold of the log at a checkpoint | [voting.md](voting.md) §7 |
-| Search index | Derived from directory records | This repository | [posture-search.md](posture-search.md) |
+| Search index | Derived from directory records, whose keys it learns from `record-published` log entries | This repository | [posture-search.md](posture-search.md) |
 
 One network has one log, one directory and one set of governed lists, bound
 to its network ID. The test network has its own genesis, ID and disjoint
@@ -185,11 +190,22 @@ trust roots ([trust-roots.md](trust-roots.md) §8).
 | Part | Agreement | Mechanism | What stops a malicious participant |
 |---|---|---|---|
 | Directory | None | Owner-signed records with sequence and expiry | Disjoint lookups; IDs from admission certificates; signatures |
-| Log | One global order | Raft among log nodes; checkpoints co-signed by `t` of `n`, `2t − n > f` | Co-signature threshold; checkpoint gossip |
+| Log | One global order | Raft among log nodes; checkpoints co-signed by `t` of `n`, `2t − n > f` | Co-signature threshold; checkpoint consistency (§8a) |
 | Ballots, lists, trust roots, balances | None beyond the log | Signed inputs and fixed rules | Anyone recounts |
 | Reputation | None beyond the log | Deterministic rule set | `t` publishers must agree; anyone proves a wrong snapshot |
 | Cells, peer databases | The order of one tenant's writes | Raft among the tenant's replicas on confidential nodes; fencing tokens on failover | Replacement; co-signed checkpoints; fencing |
 | Payments | Outside the network | The payment service | The network issues instructions only from final outcomes |
+
+## 8a. Checkpoint consistency
+
+Every network agent keeps the latest co-signed checkpoint it has verified. It
+requires a consistency proof from it to every newer checkpoint it accepts, and
+sends its latest checkpoint to its directory contacts each epoch. Two
+co-signed checkpoints of one size with different roots, or a failed
+consistency proof, form a `log-fork` proof that anyone may publish
+([signed-objects.md](signed-objects.md) §5). An agent shown two inconsistent
+co-signed checkpoints refuses the later one and emits the proof. Each
+co-signer that signed both loses its seat by rule ([roles.md](roles.md) §1).
 
 ## 9. Repositories and layering
 

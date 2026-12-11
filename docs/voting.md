@@ -29,9 +29,9 @@ A `ballot` object ([signed-objects.md](signed-objects.md)) holds:
 | `electorate` | A rule (§3) evaluated at the snapshot checkpoint |
 | `weight` | A rule (§3) |
 | `quorum` | Minimum participation: a share of the electorate's total weight and a minimum count of distinct voters |
-| `threshold` | The winning rule: a share of the weight cast on decisive options (abstain is not decisive) |
+| `threshold` | The winning rule: a share of the weight cast on decisive options (abstain is not decisive); a kind may instead set its threshold over the electorate's total weight |
 | `period` | Opening and closing checkpoints, as log positions with a minimum wall-clock span |
-| `snapshot` | The checkpoint at which electorate and weights are fixed (the opening checkpoint) |
+| `snapshot` | The checkpoint at which electorate and weights are fixed (the opening checkpoint; §4 for automatic and continuous kinds) |
 | `effect` | A registered effect hook (§7) and its parameters per option |
 | `proposer`, `sponsors` | The proposer and the sponsorships it needs (§4) |
 | `rule_set` | The version of the kind's rule on the governed list at proposal |
@@ -53,7 +53,7 @@ cannot choose its electorate or threshold.
 | Weight rule | Weight of one entry |
 |---|---|
 | `equal` | 1 |
-| `pledge` | The amount of the entry's standing pledge on the subject at the snapshot, in the subject's currency unit as recorded by the payment service; zero before payments are enabled, when pledges count as declared amounts only ([funded-features.md](funded-features.md) §4) |
+| `pledge` | The amount of the entry's standing pledge on the subject at the snapshot, the declared amount before the payment-service flag is set; after it, only the amount backed by a verified `payout-reference`, in the project's currency unit ([funded-features.md](funded-features.md) §1, §4) |
 | `reputation-capped` | The entry's reputation, capped so no entry exceeds a governed share of the total |
 
 - Weight is fixed at the snapshot. Pledges, reputation or membership gained
@@ -68,20 +68,26 @@ cannot choose its electorate or threshold.
 | State | Enters when | Leaves when |
 |---|---|---|
 | Proposed | The `ballot` entry is logged | Enough sponsorships within the sponsorship window (open), or the window passes (lapsed) |
-| Open | Sponsorship complete; the snapshot is the checkpoint that carries the last sponsorship | The closing checkpoint |
-| Closed | The closing checkpoint | The `outcome` entry counts (decided), or the quorum was not met (failed) |
-| Decided | The outcome counts | Never; a decision is changed only by a new ballot |
+| Open | Sponsorship complete; the snapshot is the checkpoint that carries the last sponsorship. An automatic kind opens at the checkpoint of its triggering entry, with no Proposed state | The closing checkpoint |
+| Closed | The closing checkpoint | The `outcome` entry counts (§6): decided, awaiting countersignature, or failed (quorum not met or tie) |
+| Awaiting countersignature | During bootstrap, the outcome of a kind that needs the genesis countersignature (§8) counts | A `genesis-countersignature` over the outcome is under a co-signed checkpoint (decided), or the governed countersignature window passes (failed) |
+| Decided | The outcome counts, with its countersignature where one is needed | Never; a decision is changed only by a new ballot |
 | Applied | The effect hook has run | Never |
 | Lapsed, Failed, Withdrawn | — | Never |
 
 ```mermaid
 stateDiagram-v2
+  state "Awaiting countersignature" as Awaiting
   [*] --> Proposed: ballot logged
+  [*] --> Open: automatic kind, triggering entry logged (snapshot fixed)
   Proposed --> Open: sponsorships complete (snapshot fixed)
   Proposed --> Lapsed: sponsorship window passes
   Proposed --> Withdrawn: proposer withdraws
   Open --> Closed: closing checkpoint
   Closed --> Decided: outcome at publisher threshold, co-signed
+  Closed --> Awaiting: outcome counts, bootstrap kind
+  Awaiting --> Decided: genesis countersignature co-signed
+  Awaiting --> Failed: countersignature window passes
   Closed --> Failed: quorum not met or tie
   Decided --> Applied: effect hook runs once
   Applied --> [*]
@@ -90,9 +96,29 @@ stateDiagram-v2
   Withdrawn --> [*]
 ```
 
-- **Sponsorship.** A ballot opens only with sponsorships from a governed
-  number of distinct electorate entries of other related groups than the
-  proposer's. Sponsorship says the question deserves a vote, not how to vote.
+- **Sponsorship.** Except for automatic and continuous kinds, a ballot opens
+  only with sponsorships from a governed number of distinct electorate
+  entries of other related groups than the proposer's. Sponsorship says the
+  question deserves a vote, not how to vote.
+- **Automatic kinds.** Kinds marked automatic in §8 are opened by the entry
+  that triggers them (a `quarantine`, an `acceptance`, a blocking objection
+  outcome, a `delivery-refusal` dispute filing), need no sponsorship, and take
+  that entry's checkpoint as their snapshot.
+- **Quarantine ratification.** A `quarantine-ratify` ballot opens at the
+  checkpoint carrying the `quarantine` entry. Its snapshot is the last
+  co-signed checkpoint before that one, and nodes suspended by that
+  quarantine keep their electorate entry for it, so the operators it
+  suspended vote on it ([trust-roots.md](trust-roots.md) §5).
+- **Continuous kinds.** A continuous kind is tallied at each epoch's closing
+  checkpoint, with that checkpoint as the snapshot, and publishers append one
+  outcome per epoch.
+- **Genesis countersignature.** During bootstrap, an outcome of a kind that
+  needs it (§8) has no effect until a `genesis-countersignature` (signed by
+  the genesis key set's threshold over the outcome digest) is under a
+  co-signed checkpoint. If none is within the governed countersignature
+  window, the ballot ends Failed. The bootstrap criteria
+  ([trust-roots.md](trust-roots.md) §3) are evaluated at the outcome's
+  checkpoint, and once met they stay met.
 - **Withdrawal.** A proposer may withdraw only before the ballot opens.
 - **Supersession.** Two open ballots of one kind on one subject are refused;
   the second waits.
@@ -102,6 +128,14 @@ stateDiagram-v2
 - A `vote` names the ballot, one option (or `abstain`), and the voter's
   electorate entry; it is signed by an administrator authenticator of the
   voting account and countersigned with the account's hybrid key.
+- The tally accepts a vote only if its authenticator is an administrator of
+  the entry and its account key is bound, in the fold at the vote's
+  checkpoint (`authenticator-added`, `authenticator-removed`, `account-key`
+  in [signed-objects.md](signed-objects.md) §6). A vote signed by an
+  authenticator removed at an earlier checkpoint is ignored.
+- An identity-based entry is the related group. Any administrator of any
+  account in the group at the snapshot may cast it, and the last vote by any
+  of them at or before the closing checkpoint counts.
 - A later vote by the same entry replaces its earlier one until the ballot
   closes; the tally counts the last vote at or before the closing checkpoint.
 - A vote outside the period, from outside the electorate, on an option not
@@ -112,9 +146,20 @@ stateDiagram-v2
 
 - The tally is a pure function: ballot, snapshot state, votes between the
   opening and closing checkpoints, the kind's rule-set version.
+- A ballot uses every rule and parameter as of its snapshot, and the latest
+  counted score snapshot at or before it. A rule or parameter changed while
+  the ballot is open does not apply to it.
 - Publishers ([roles.md](roles.md)) each append an `outcome` with the result
   and the tally inputs' digest; the outcome counts when the governed publisher
-  threshold of identical outcomes is under a co-signed checkpoint.
+  threshold of identical outcomes is under a co-signed checkpoint **[confirm]**.
+- **Outcome window.** Publishers append the outcome within the governed
+  outcome window after the closing checkpoint, Failed and Lapsed included. A
+  publisher that has not appended its outcome within the window misses a role
+  duty; misses in a governed share of epochs lapse the role by rule
+  ([roles.md](roles.md) §1). Until the threshold is met, the recount
+  command's result is shown as `unconfirmed`. If no outcome counts within the
+  window, the ballot is re-tallied at each later checkpoint until one counts,
+  and an alert goes to network operations.
 - Anyone runs the tally command against the log. A published outcome that
   differs from the recount is a provable fault: the recount and the log
   positions are the proof, and the publishers that signed it lose the role by
@@ -134,15 +179,21 @@ applied outcomes ([signed-objects.md](signed-objects.md) §6).
 | `trust-root` | Adds, removes or re-purposes an entry of the trust-root set; lifts a quarantine |
 | `seat` | Grants or removes a seat role holder |
 | `rule` | Replaces a rule role's rule, a rule set (score, ballot kind) or a governed parameter within its bounds |
-| `measurement` | Adds or retires a governed measurement |
+| `measurement` | Adds or retires a governed measurement. An add carries the source revision, the build-recipe digest and at least two rebuild attestations from different related groups that reproduce the measurement; a ballot without two matching rebuilds is refused |
 | `delist` | Delists or reinstates a listing, a node or an operator |
 | `backlog` | Re-orders a project's funded backlog |
 | `acceptance` | Confirms or blocks a delivery's acceptance |
-| `dispute` | Settles a dispute (reputation and, once payments exist, the payout instruction) |
+| `dispute` | Settles a dispute or a complaint: appends a `dispute-outcome` (reputation and, once payments exist, the payout instruction) |
 | `ballot-kind` | Registers, changes or retires a ballot kind |
 
 The `ballot-kind` hook is itself governed by the strictest kind (§8), so the
 rules cannot be loosened by a weaker vote.
+
+**Activation.** An outcome that names a new rule-set version or protocol
+major carries an activation epoch; the hook applies it at that epoch, and
+only once every measurement on the governed list implements it. The previous
+major is refused from the epoch at which the last measurement without the
+new major is retired.
 
 ## 8. Registered kinds
 
@@ -153,17 +204,54 @@ rules cannot be loosened by a weaker vote.
 | `seat` | `operators` | `equal` | 20 % and 10 voters | > 50 % | 14 days | `seat` |
 | `rule-change` | `operators` | `equal` | 25 % and 10 voters | ≥ 2/3 | 21 days | `rule`, `measurement` |
 | `delisting` | `members` | `equal` | 10 % and 10 voters | > 50 % | 7 days | `delist` |
-| `appeal` | `members`, excluding the original proposer's group and the subject's | `equal` | 10 % and 10 voters | > 50 % to reverse | 7 days | `delist`, `dispute` |
+| `appeal` | `members`, excluding the original proposer's group and the subject's | `equal` | 10 % and 10 voters | > 50 % to reverse | 7 days | `delist` |
+| `complaint` | `members` | `equal` | 10 % and 10 voters | > 50 % | 7 days | `dispute` |
 | `feature-priority` | `funders(project)` | `pledge` | none | ranking by weight | continuous, re-tallied each epoch | `backlog` |
-| `acceptance-objection` | `funders(feature)` | `pledge` | none | > 50 % of pledged weight objects | 7 days | `acceptance` |
+| `acceptance-objection` | `funders(feature)` | `pledge` | none | > 50 % of the electorate's total pledged weight objects | 7 days | `acceptance` |
 | `dispute` | `maintainers(project)` and `funders(feature)` in two houses | `equal` and `pledge` | each house 1 voter | both houses > 50 % | 14 days | `dispute` |
 | `ballot-kind-change` | `operators` | `equal` | 30 % and 20 voters | ≥ 2/3 | 28 days | `ballot-kind` |
+
+- **Automatic kinds** (§4): `quarantine-ratify`, opened by a `quarantine`;
+  `acceptance-objection`, opened by an `acceptance`; `dispute`, opened by an
+  `acceptance-objection` outcome that blocks, or by the developer's filing
+  against a `delivery-refusal` within the dispute window
+  ([funded-features.md](funded-features.md) §7).
+- **Continuous kind** (§4): `feature-priority`, running from the project's
+  `project-registration`.
+- **Complaint.** Its subject is a typed complaint: `affiliation` (an
+  undeclared affiliation between accounts), `peering-breach` or `service`.
+  Its outcome appends a `dispute-outcome`, which is an input to reputation
+  ([reputation.md](reputation.md) §3, §6).
 
 The numbers are the first governed values, changed only by
 `rule-change`. Until the electorate meets the hand-over criteria in
 [trust-roots.md](trust-roots.md) §3, an outcome of the kinds `trust-root-change`,
 `seat`, `rule-change` and `ballot-kind-change` also needs the genesis key
-set's countersignature.
+set's countersignature (§4).
+
+### First values
+
+Every value below is governed, changed only by `rule-change`, and part of
+the `network-genesis` input.
+
+| Parameter | First value |
+|---|---|
+| Sponsorships | 10 distinct entries of other related groups for every sponsored kind; 20 for `ballot-kind-change`; 3 for `appeal` |
+| Sponsorship window | 14 days |
+| Open ballots per related group, as proposer | 3 |
+| Vote replacement | At most one replacement per entry per hour, and 10 per ballot |
+| Ballot size bound | 64 KiB per `ballot` object, at most 16 options |
+| `operators` tenure | 30 days admitted |
+| Electorate floors | `operators`: operator 0.5 for every kind; `members`: account age 30 days and `member` 0.3 |
+| Proposer floors | `operators` kinds: operator 0.6; `members` kinds: `member` 0.4; `appeal`: the subject itself, no floor |
+| `reputation-capped` share | No entry above 5 % of the total |
+| Publisher threshold | 3 identical outcomes |
+| Outcome window | 24 hours after the closing checkpoint |
+| Missed duties that lapse a publisher | Misses in 3 of the last 30 epochs |
+| Countersignature window | 7 days after the outcome counts |
+| Appeal window | 14 days after the `delist` entry |
+| Delist term | 90 days |
+| Dispute window | 14 days after the `delivery-refusal` ([funded-features.md](funded-features.md) §7) |
 
 ## 9. Privacy
 

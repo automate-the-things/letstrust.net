@@ -18,7 +18,10 @@ proven_offered(g, c)  ≥  M(c) × allocated(g, c)
 - `allocated(g, c)` is what the network actually holds or runs for `g` in
   class `c`, measured **raw**: every replica, parity block and reserved unit
   the consumer's redundancy setting causes counts against the consumer. A
-  consumer storing 20 GB with three replicas is allocated 60 GB.
+  consumer storing 20 GB with three replicas is allocated 60 GB. It is a fold
+  of the logged usage summaries and, for secure storage, of the token
+  issuer's `storage-issuance` entries ([secure-storage.md](secure-storage.md)
+  §6a).
 - `proven_offered(g, c)` is the capacity `g`'s nodes offer in class `c` and
   that capacity proofs covered over the epoch, time-averaged, including
   capacity already used by other consumers ([resource-offering.md](resource-offering.md) §4).
@@ -97,7 +100,8 @@ epoch on the network status page.
 
 ## 4. Newcomers
 
-- A new member consumes immediately within the allowance (§5).
+- A new member consumes within the allowance (§5) once it is at the
+  allowance floor; before that only through pooling or premium.
 - Its offered capacity counts as soon as the first epoch's proofs cover it
   (one epoch, first value one day); offered capacity does not have to be used
   by anyone to count.
@@ -108,7 +112,7 @@ epoch on the network status page.
 
 | Way | How |
 |---|---|
-| Allowance | Every account at the `members` floor gets a small governed allowance per class (first values: 5 GB storage raw, 10 vCPU-hours a month) that needs no offer. The total of all allowances is capped at a governed share of the network's surplus above `M_min` |
+| Allowance | Every account meeting the allowance floor (a governed account age and reputation, first values those of the `delisting` electorate) gets a small governed allowance per class (first values: 5 GB storage raw, 10 vCPU-hours a month) that needs no offer. The total of all allowances is capped at a governed share of (surplus above `M_min` − frozen bytes carried), so allowances and frozen data together never exceed the surplus; frozen bytes carried are published on the network status page next to the non-hosting share |
 | Pooling in a related group | An organisation or household is one related group: its server's offer covers its phones and laptops |
 | Premium | The member pays a provider through the payment service ([resource-offering.md](resource-offering.md) §6); premium allocation is outside the rule |
 | Provider-hosted service | A provider runs a trusted service for the member under premium terms |
@@ -121,15 +125,26 @@ transferable, which §7 of the offering page forbids.
 | State | Enters when | Effect |
 |---|---|---|
 | Compliant | The rule holds | None |
-| Short | The rule fails at an epoch | Existing allocations continue; the shortfall is covered by the group's positive contribution balance first ([resource-offering.md](resource-offering.md) §7); new allocations in the class are refused (`contribution-short`) once the balance is used up |
+| Short | The rule fails at an epoch | Existing allocations continue; the shortfall is covered by the group's available balance first ([resource-offering.md](resource-offering.md) §7, and below); new allocations in the class are refused (`contribution-short`) once available reaches zero; renewals of existing secure-storage leases are not new allocations ([secure-storage.md](secure-storage.md) §9) |
 | Notice | Short for a governed number of epochs (first value 7) | A signed notice to the group's administrators; allocations stop growing; 30 days to restore |
-| Frozen | Notice period ends without compliance | Data becomes read-only and export-only; replicas are kept at the minimum durable factor (first value 2 across two operators); running units are stopped and their state kept; new allocations in every class refused; the frozen bytes are carried by the network surplus and shown in the group's reputation |
+| Frozen | Notice period ends without compliance | Data becomes read-only and export-only; replicas are kept at the minimum durable factor (first value 2 across two operators), and a dispersed secure-storage object keeps its `n` fragments at its chosen `r`; running units are stopped and their state kept; new allocations in every class refused; the frozen bytes are carried by the network surplus and shown in the group's reputation |
 | Restored | The rule holds again | Frozen data is writable again and re-replicated to its chosen factor |
+
+**Covering a shortfall.** Covering a shortfall of `x` units for one epoch
+consumes `x × epoch length` from the balance. The fold subtracts covered
+shortfall over the horizon:
+
+```
+available = served − consumed − covered
+```
+
+The balance covers nothing once available reaches zero.
 
 **Data safety.** No accounting state deletes or corrupts stored data. Data
 leaves the network only by its owner's signed deletion, by the end of an
-agreement whose term the owner signed ([peering.md](peering.md)), or by a
-legal order handled under the network's terms. Export is always available in
+agreement whose term the owner signed ([peering.md](peering.md)), by expiry
+of a lease whose term the owner signed ([secure-storage.md](secure-storage.md)
+§9), or by a legal order handled under the network's terms. Export is always available in
 every state.
 
 ## 7. Gaming
@@ -137,10 +152,10 @@ every state.
 | Attack | Defence |
 |---|---|
 | Offering junk or phantom capacity | Placement-backed proofs: only capacity written to and read back counts; failed proofs zero it and lower reputation |
-| Offering, then withdrawing after the check | Proven capacity is time-averaged over the epoch; withdrawal of capacity holding replicas triggers re-placement and a delivered-versus-stated penalty |
+| Offering, then withdrawing after the check | Proven capacity is time-averaged over the epoch; withdrawal of capacity holding replicas before an announced drain completes triggers re-placement and a delivered-versus-stated penalty; an orderly drain is not penalised ([resource-offering.md](resource-offering.md) §3a) |
 | Self-consumption loops | Own offers never serve own allocations; usage within a related group earns nothing |
 | Barter loops between two groups | Symmetric loops net to zero in both balances; reputation counts reciprocal usage once |
-| Sybil splitting for allowances | Allowance only at the `members` floor (account age and reputation), one per related group, total capped |
+| Sybil splitting for allowances | Allowance only at the allowance floor (account age and reputation), one per related group, total capped |
 | Holding data hostage by deleting replicas | Challenges catch it within an epoch; replicas re-placed from others; the provider's score and offer fall |
 
 ## 8. Changing the multiple
@@ -158,11 +173,13 @@ flowchart LR
   subgraph Log["Transparency log (public, co-signed)"]
     PB[probe-batch: capacity proven]
     US[usage-summary: served / consumed, countersigned]
+    SI[storage-issuance: secure-storage byte-epochs issued]
     GP[governed parameters: M, table, allowance]
   end
   PB --> PO[proven_offered per group, class]
   US --> AL[allocated per group, class]
-  US --> BAL[contribution balance = served - consumed, 12-month horizon]
+  SI --> AL
+  US --> BAL[available balance = served - consumed - covered, 12-month horizon]
   GP --> RULE{proven_offered at least M times allocated?}
   PO --> RULE
   AL --> RULE

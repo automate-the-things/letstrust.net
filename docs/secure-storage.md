@@ -12,11 +12,11 @@
 |---|---|---|
 | Confidentiality | The object is encrypted with an authenticated cipher under an object key that only the manifest key unwraps | The cipher; the manifest key staying in the owner's hardware |
 | Threshold | The ciphertext passes through an all-or-nothing transform and is erasure-coded into `n` fragments, any `k` of which recover it; fewer than `k` fragments reveal nothing about the object **even to someone holding the object key** | The all-or-nothing transform (computational: the hash and cipher it uses) and the placement limits (§4) keeping every party below `k` |
-| No single holder | Placement puts at most `t < k` distinct fragments of an object on any provider, related group, site or jurisdiction, at write and at every repair | Related-group detection ([admission.md](admission.md) §2) and the honesty of declared site and jurisdiction, cross-checked by probes |
+| No single holder | Placement, run by the owner's agent (§4), puts at most `t < k` distinct fragments of an object on any provider, related group, site or jurisdiction, and at most `n − k` on nodes whose admission chain ends at any one trust root, at write and at every repair | Related-group detection ([admission.md](admission.md) §2), the honesty of declared site and jurisdiction, cross-checked by probes, and the owner's agent applying §4 |
 | Unlinkable blocks | Every block is re-encrypted under one of `X` block keys chosen at random, has a random identifier, and is indistinguishable from a decoy | The block cipher; random identifiers |
 | Untraceable to the owner (as far as §6 states) | Writes and reads are authorised by anonymous tokens and travel through an oblivious relay | The token scheme's unlinkability; relays of other related groups; §6 lists what is not hidden |
-| Integrity | Blocks are content-addressed by their ciphertext digest, authenticated per block, listed by digest in the manifest | The hash and the AEAD |
-| Availability | `n − k` fragment losses are tolerated, each fragment has `r` replicas, probes prove retrievability, repair copies replicas | Enough independent providers; probes; §7 |
+| Integrity | Blocks have random identifiers; each block's ciphertext digest and sub-chunk Merkle root are in its lease and listed in the manifest; blocks are authenticated per block | The hash and the AEAD |
+| Availability | `n − k` fragment losses are tolerated, each fragment has `r` replicas, probes prove per-block retrievability, the owner's agent repairs | Enough independent providers; probes; the owner's agent (or the repair service it names) coming online in time; §7 |
 | Deletion | Expiring leases, signed erasure claims and crypto-shredding of the manifest key | Providers' compliance for erasure; the cryptography for shredding |
 
 ## 2. The operation
@@ -62,7 +62,7 @@ sequenceDiagram
   O->>O: encrypt, AONT, erasure-code n of k, per-block keys, decoys, shuffle
   O->>R: encrypted block + token + lease (per block, jittered)
   R->>P: forward (no owner address)
-  P->>P: verify token, store under random ID, lease
+  P->>P: verify token bound to P and unspent here, store under random ID, lease
   P->>L: lease-batch digest (no owner)
   O->>O: seal manifest under manifest key
   Note over O,P: Read goes owner via relay to providers for k fragments plus spares and decoys, only the owner decodes
@@ -92,7 +92,7 @@ replicas of a block"); `n − k` already tolerates four lost fragments, so
 
 ```mermaid
 flowchart LR
-  F[n fragments of one object] --> C{for every provider, related group, site, jurisdiction: distinct fragments held at most t?}
+  F[n fragments of one object] --> C{owner's agent: for every provider, related group, site, jurisdiction, trust root: distinct fragments within the limit?}
   C -->|yes| Place[place blocks and replicas]
   C -->|no| Next[choose another candidate]
   Place --> Re[re-checked at every repair and migration]
@@ -101,15 +101,25 @@ flowchart LR
 
 - At most `t` distinct fragments of an object per provider, per related group
   and per site (default `t = 1`), and at most `k − 1` per jurisdiction, so no
-  single legal order reaches a threshold. Replicas of a fragment count as that
-  fragment wherever they sit.
+  single legal order reaches a threshold, and at most `n − k` distinct
+  fragments of an object on nodes whose admission chain ends at any one trust
+  root, so one trust-root quarantine cannot take out more fragments than the
+  code tolerates. Replicas of a fragment count as that fragment wherever they
+  sit.
+- Only offers with `accepts_secure_storage` set
+  ([resource-offering.md](resource-offering.md) §2) are candidates.
 - Decoys follow the same rules, so where decoys sit says nothing.
 - If the network cannot satisfy the constraints, the write is refused
   (`placement-unsatisfiable`); it is never weakened silently. The member may
   choose smaller `n` (never `t ≥ k`).
-- The constraints are enforced by the placement engine at write, at repair and
-  at every migration, and re-checked by probes; a violation found is repaired
-  by moving fragments, never tolerated.
+- **Where placement runs.** Placement, the per-object limits and repair run
+  in the owner's agent, or in a confidential trusted service the owner names
+  (§7), from directory records. The network sees only individual leases;
+  it never holds the map from blocks to fragments and objects. Probes check
+  per-block retrievability, not per-object limits. The owner's agent applies
+  the constraints at write, at repair and at every migration; a violation it
+  finds (for example a provider's site record changing) is repaired by moving
+  fragments, never tolerated.
 
 ## 5. Decoys
 
@@ -131,9 +141,11 @@ owner needs blocks that do not point back to it. Both hold:
 - **Anonymous tokens.** The owner requests blinded tokens from the network's
   token issuer (a seat role), authenticated as itself; the issuer charges the
   issued volume to the owner's storage obligation under the contribution rule
-  and allowance, and signs blind. At write, each block carries one token; the
-  provider verifies the issuer's signature and that the token is unspent, and
-  cannot link it to the issuance (Privacy Pass issuance and redemption,
+  and allowance, and signs blind. A token authorises one block for one lease
+  term at one provider (§6a); renewal redeems a new token. At write, each
+  block carries one token; the provider verifies the issuer's signature, that
+  the token is bound to it and that it is unspent, and cannot link it to the
+  issuance (Privacy Pass issuance and redemption,
   **[confirm: pinned RFC revisions; no standardised post-quantum blind
   signature exists today, so tokens are classical: a future quantum adversary
   could forge tokens (quota abuse) but learns nothing about content]**).
@@ -157,6 +169,27 @@ What remains linkable, stated plainly:
 | A global network observer | Timing and volume correlation between the owner's link and providers: not defended |
 | The owner's own node operator | Everything, unless the owner runs the operation on a confidential node or its own device |
 
+## 6a. Tokens: binding, issuer keys and issued volume
+
+- **Bound to one provider.** The owner puts the redeeming provider's node ID
+  in the blinded message, so the token's redemption context names that
+  provider. A provider refuses a token not bound to it and keeps its own spent set of token digests; a token is spendable once, at
+  one provider only. There is no network-wide spent register.
+- **Issuer keys.** Each token-issuer seat publishes its public key for each
+  epoch as a logged `token-issuer-key` entry. Providers accept only keys in the fold at a
+  co-signed checkpoint, so every owner sees the same keys (key consistency)
+  and an issuer cannot tag an owner with a key of its own.
+- **Issued volume.** Each epoch the token issuer logs a `storage-issuance`
+  entry per related group: the group, the class and the byte-epochs issued.
+  `allocated` folds it ([contribution-rule.md](contribution-rule.md) §1), so
+  secure storage is charged in the same public fold as every other class.
+  The publishers check each issuer's issued volume per epoch against the
+  summed obligations, which bounds what a compromised issuer can mint without
+  charge.
+- **Served credit.** A provider's usage summary for secure storage is
+  countersigned by the token issuer over the redeemed tokens' totals, and
+  earns served credit against the issuer, never against a member.
+
 ## 7. Integrity, proofs and repair
 
 - **Integrity.** A block's identifier is random; its digest and a Merkle root
@@ -165,15 +198,24 @@ What remains linkable, stated plainly:
 - **Proofs.** Probers challenge random sub-chunks of random leased blocks with
   their Merkle paths ([resource-offering.md](resource-offering.md) §4); they
   need no secret and learn nothing about content.
+- **Who repairs.** The network cannot see which blocks are replicas of one
+  fragment, or where an object's other fragments sit, and never holds that
+  map. Repair is driven by the owner's agent, which watches the logged
+  `probe-batch` failures and drains by lease digest. The owner may instead
+  hand a sealed repair record (`repair-record`: the block-to-fragment map and the locators, no
+  keys) to a confidential trusted service it names, which does the copies and
+  the §4 re-checks. With the owner's agent alone, durability depends on the
+  agent coming online before more than `n − k` fragments are lost.
 - **Repair.** When a provider fails proofs or leaves: with `r ≥ 2`, the
-  network copies a surviving replica of the same fragment to a new provider
-  that keeps §4 true; nobody reconstructs anything. With `r = 1`, the lost
-  fragment is regenerated only by the owner's agent, or by a trusted service
-  the owner names running in a confidential unit, which holds `k` fragments
-  only inside its custody boundary and erases them after; the network never
-  assembles `k` fragments elsewhere. Repairs re-encrypt nothing and change the
-  manifest's locators, which the owner's agent fetches by its object
-  capability.
+  owner's agent (or the named repair service) uses the object capability to
+  copy a surviving replica of the same fragment to a new provider that keeps
+  §4 true; nobody reconstructs anything. With `r = 1`, the lost fragment is
+  regenerated only by the owner's agent, or by a trusted service the owner
+  names running in a confidential unit, which holds `k` fragments only inside
+  its custody boundary and erases them after; the network never assembles `k`
+  fragments elsewhere. Repairs re-encrypt nothing and change the manifest's
+  locators, which only the owner's agent (and the repair record it seals)
+  holds.
 
 ## 8. The manifest
 
@@ -184,7 +226,7 @@ clear. Backups the owner chooses (any combination):
 |---|---|
 | Hardware-bound | The manifest key lives in the owner's TPM, HSM or hardware key store through the stack's key service; manifests are encrypted under it |
 | Network, encrypted | Manifests are themselves stored as secure-storage objects; a root manifest key locates and opens them |
-| Split among peers | The root manifest key is split by threshold secret sharing among peers under a peering agreement ([peering.md](peering.md)); any `m` of them restore it, none alone can |
+| Split among peers | The root manifest key is split by threshold secret sharing, through the platform SDK, among peers under a peering agreement, each share named in the agreement's `recovery_shares` ([peering.md](peering.md) §1); any `m` of them restore it, none alone can. Default `m = 2` of 3 holders. When an agreement ends, its share is erased and the owner reshares among the remaining holders ([peering.md](peering.md) §6) |
 | Printable recovery | The root manifest key as a recovery code the owner prints and keeps offline |
 
 ## 9. Lifecycle, retention and deletion
@@ -194,7 +236,17 @@ clear. Backups the owner chooses (any combination):
   is in the manifest and drives the lease terms.
 - **Retention.** Leases run for the retention period and are renewed by the
   owner's agent with the object capability; a lease under minimum retention
-  cannot be shortened or deleted early by anyone, the owner included.
+  cannot be shortened or deleted early by anyone, the owner included. Leases
+  default to the retention period.
+- **Renewal is never a new allocation.** In the short, notice and frozen
+  states of the contribution rule ([contribution-rule.md](contribution-rule.md)
+  §6), the issuer still issues renewal tokens for existing leases; only new
+  leases are refused. In the frozen state a dispersed object keeps its `n`
+  fragments at its chosen `r`.
+- **Renewal grace.** Each lease carries a renewal grace: an unrenewed lease is
+  kept for a governed number of epochs past expiry (the owner may set a
+  longer grace) before erasure, so an owner whose device is lost has time to
+  recover before the data goes.
 - **Expiry and deletion.** An expired or deleted lease obliges the provider to
   erase; its node's measured erasure routine signs an erasure claim logged by
   digest. A claim from a trusted-class node is the operator's statement; from
@@ -210,7 +262,8 @@ Providers hold content they cannot inspect. What a provider can prove: what it
 stored (block digests), when, under which lease and which token issuer, and
 that it erased on expiry. What it may refuse: blocks above its offered
 capacity, blocks without valid tokens, and, by its own policy, all secure
-storage. What it can never do is identify content or its owner. The
+storage, by clearing `accepts_secure_storage` on its offer
+([resource-offering.md](resource-offering.md) §2). What it can never do is identify content or its owner. The
 acceptable-use terms, the response to legal orders (which can reach the
 owner, not the content) and the provider's liability are the terms' subject.
 
@@ -222,5 +275,5 @@ owner, not the content) and the provider's liability are the terms' subject.
 | go-xkms | The key side: the manifest key in hardware, object-key and block-seed wrapping, the key provider for the engine's interface, crypto-shredding, the anonymous-token issuer and verifier primitives |
 | go-qrdb | Its storage API exposes the dispersed store as a backend option |
 | go-quicbaas | The tenant-facing secure storage service: verbs, policy, IAM, manifest export |
-| go-trusted-platform | SDK re-export, console and CLI |
-| letstrust.net | Placement across independent providers under §4, the token issuance policy against the contribution rule, the oblivious relay, leases, proofs and repair across the network, metering, and the member's operation |
+| go-trusted-platform | SDK re-export of the service, the dispersal engine, the manifest format, retrievability-proof verification and the dispersal key provider; console and CLI |
+| letstrust.net | The §4 placement rules and the directory records they read, the token issuance policy against the contribution rule, the oblivious relay, leases, per-block proofs, metering, and the member's operation, in which the owner's agent places and repairs (§4, §7); all through the platform SDK, with no transform, erasure code or block cipher of its own |

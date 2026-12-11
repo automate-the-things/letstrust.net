@@ -1,6 +1,6 @@
 # letstrust.net — Reputation
 
-> **Status: NORMATIVE** · Scope: rows `probes`, `reputation-evidence`, `reputation-score`, `score-snapshots`, `reputation-anti-gaming`, `reputation-gates`, `reputation-appeals`, `reputation-privacy`
+> **Status: NORMATIVE** · Scope: rows `probes`, `reputation-score`, `score-snapshots`, `reputation-anti-gaming`, `reputation-gates`, `reputation-appeals`, `reputation-privacy`
 > Conflicts with this document are defects. Fix them here first.
 > There is no opaque score. Reputation is a deterministic function of signed, logged evidence at a checkpoint, under a versioned rule set that is itself a governed list. Anyone recomputes it.
 
@@ -42,7 +42,7 @@ and its components.
 | Uptime and reachability | `probe-batch` | Share of probes the node answered correctly, from distinct probers | Probers (§4) |
 | Delivered versus stated capability | `probe-batch`, `usage-summary` | Probes of stated capacity (accepting a small reservation, serving a stated port class) and contradictions between stated and measured attributes the catalog flags | Probers; the catalog's contradiction check |
 | Usage | `usage-summary` | Countersigned allocation by distinct consumers per epoch | Provider node, countersigned by the consumer |
-| Disputes and delistings | `dispute-outcome`, `delist`, `outcome` | Upheld complaints, delistings, reinstatements on appeal | The voting component |
+| Disputes and delistings | `dispute-outcome`, `delist`, `delist-lifted`, `outcome` | Upheld complaints, delistings, reinstatements on appeal | The voting component: `complaint`, `dispute`, `delisting` and `appeal` ballots ([voting.md](voting.md) §8) |
 | Tenure | `admission` | Time admitted without revocation | The log |
 | Role duties | Checkpoint co-signatures; `score-snapshot`; `outcome` | Co-signatures present, snapshots and outcomes that matched the recount | The log |
 | Capacity proofs | `probe-batch` | Share of offered capacity proven, by class; failed storage and compute challenges | Probers ([resource-offering.md](resource-offering.md) §4) |
@@ -70,8 +70,9 @@ decline to countersign summaries; then that usage earns nothing.
   (freshness, not a new appraisal), and for resource records a small capacity
   check the resource record allows.
 - **Result.** Each prober batches its results per epoch into a signed
-  `probe-batch` (a Merkle root over results, with the results stored with
-  it). A node's probe result for the epoch is the median of its assigned
+  `probe-batch` (a Merkle root over its per-node results for the epoch, with
+  those results stored with it); the raw probe exchanges stay with the
+  prober. A node's probe result for the epoch is the median of its assigned
   probers' results; a prober whose results deviate from the median beyond a
   governed bound in a governed share of epochs loses the role by rule.
 - **Probes go only to addresses in signed records** of admitted nodes, at a
@@ -86,6 +87,12 @@ decline to countersign summaries; then that usage earns nothing.
   per-input function; the subject's score is the weighted geometric mean of its
   components, so one zero component (no affirming verdict) cannot be offset by
   others.
+- **Arithmetic.** Values are unsigned integers at scale 2^32, rounded
+  half-to-even. The geometric mean is computed as exp2 of the weighted mean
+  of log2, and decay by the same tables, using the rule set's published
+  lookup tables, with test vectors. A component with no evidence in its
+  window is left out and the remaining weights are renormalised; only a
+  recorded failure yields zero.
 - **Decay.** Each component is an exponentially weighted average over epochs
   with a governed half-life (first values: verdicts and probes 30 days, usage
   90 days, disputes 180 days); a failure enters at full weight in the epoch it
@@ -97,6 +104,13 @@ decline to countersign summaries; then that usage earns nothing.
   `score-snapshot`: the Merkle root over every subject's score and components,
   the checkpoint, the rule-set version. A snapshot counts when the governed
   publisher threshold of identical roots is under a co-signed checkpoint.
+  A publisher that has not appended its snapshot within the governed outcome
+  window after the epoch's closing checkpoint misses a role duty; misses in a
+  governed share of epochs lapse the role by rule. Until the threshold is
+  met, the recompute result is shown as `unconfirmed` ([voting.md](voting.md)
+  §6).
+- **Rule-set changes.** A score rule-set change applies from the first epoch
+  that starts after the outcome's checkpoint, never mid-epoch.
 - **Recompute.** `lt score recompute --checkpoint <c>` rebuilds the snapshot
   from the log; `lt score prove <subject>` returns the subject's leaf, its
   inclusion proof against the snapshot, and the entries that produced it. A
@@ -125,6 +139,24 @@ flowchart LR
   SN -.-> RC[anyone: lt score recompute / prove]
 ```
 
+### First values
+
+Every value below is governed, changed only by `rule-change`, and part of
+the `network-genesis` input.
+
+| Parameter | First value |
+|---|---|
+| Epoch | One day |
+| Probers per node (`k`) | 5 |
+| Prober deviation | More than 0.2 from the median in 5 of the last 30 epochs loses the role |
+| Half-lives | Verdicts and probes 30 days; usage 90 days; disputes 180 days |
+| Component weights | Equal among a subject's components |
+| Rise cap | 0.02 per component per epoch |
+| New-subject floor | 0.1 |
+| One counterparty's influence | At most 0.01 on a subject's score per epoch |
+| Publisher threshold and outcome window | As for ballots ([voting.md](voting.md) §8): 3 identical roots, 24 hours |
+| Appeal window and delist term | As for ballots ([voting.md](voting.md) §8): 14 days, 90 days |
+
 ## 6. Self-dealing and collusion
 
 | Attack | Defence |
@@ -137,7 +169,7 @@ flowchart LR
 | Score publishers collude | A snapshot needs `t` identical roots; anyone recomputes and proves a wrong one |
 | Grinding new identities to escape bad history | Hardware-root uniqueness: a revoked or suspended node's root stays used; a new account starts at the floor and the tenure rule |
 | Ballot brigading against a competitor | Delisting needs sponsorship from other groups and an appeal path whose electorate excludes both sides |
-| Related accounts | Accounts sharing an administrator authenticator, a recovery share holder or a declared affiliation are one related group; an undeclared affiliation proven by a dispute merges the groups and is a dispute outcome against both |
+| Related accounts | Accounts sharing an administrator authenticator, a recovery share holder or a declared affiliation are one related group; an undeclared affiliation proven by a `complaint` ballot (subject `affiliation`, [voting.md](voting.md) §8) merges the groups by an `affiliation-merged` entry and is a `dispute-outcome` against both |
 | Capacity fraud (phantom or junk capacity) | Placement-backed proofs; only proven capacity counts; failures enter the delivered-versus-stated component at full weight |
 | Barter loops | Symmetric serving nets to zero in balances; reciprocal usage counts once here |
 | Peering used to move data out or to inflate usage | Peering usage earns like any usage, under the same caps and related-group rules; an agreement names two groups and its streams are metered |
@@ -152,7 +184,7 @@ not prevented, only bounded by the caps and made visible in the log.
 | Roles | Each rule role has a minimum score ([roles.md](roles.md) §1); seat candidates need the seat's floor |
 | Placement | Among hosts that meet a placement rule, preference by operator score; never a substitute for the consumer's own appraisal |
 | Listing rank | Search ranks by attested match first, then operator score ([posture-search.md](posture-search.md)) |
-| Vote eligibility | Each ballot kind's electorate has a floor (first values: `operators` 0.5 for trust-root and rule kinds, `members` 0.3) |
+| Vote eligibility | Each ballot kind's electorate has a floor (first values: `operators` 0.5, `members` 0.3; [voting.md](voting.md) §8) |
 | Proposing | Each ballot kind has a proposer floor |
 | Quotas | Directory write quotas and rate limits rise with score tier ([ddos-protection.md](ddos-protection.md) §5.3) |
 | Funded work | A developer's open claims are limited by score ([funded-features.md](funded-features.md) §5) |
@@ -170,7 +202,11 @@ not prevented, only bounded by the caps and made visible in the log.
 - **Appeal.** The subject files an `appeal` ballot within the governed window
   with its evidence. The appeal's electorate excludes the proposer's and the
   subject's related groups. A reversed delisting is lifted and its dispute
-  component removed from that checkpoint on.
+  component removed from that checkpoint on. One appeal per delisting. For a
+  rule-based delisting, which has no proposer, only the subject's group is
+  excluded.
+- **End of term.** At the end of its term a delisting lifts by a
+  `delist-lifted` entry at that checkpoint.
 - **Rule errors** (a rule-set defect) are corrected by a `rule-change`, never
   by editing a snapshot.
 
@@ -179,13 +215,16 @@ not prevented, only bounded by the caps and made visible in the log.
 | Data | Public | Member | Customer (party) |
 |---|---|---|---|
 | A node's and operator's score, the checkpoint and rule-set version | yes | | |
-| Component values | | yes | |
-| Probe results per node | | yes (aggregated per epoch) | |
+| Component values | yes (derivable from the log) | | |
+| Probe results per node, aggregated per epoch | yes (in the `probe-batch`) | | |
+| Raw probe results | | yes (kept by the probers) | |
 | Usage summaries | Consumer identity digest and totals per epoch | | |
 | Full usage records | | | The two parties only |
 | Dispute evidence | Outcome and reason class | Evidence the parties submitted to the ballot | |
 
-The disclosure levels are those of the attestation manifest
+The member level applies only to data not on the log: raw probe results
+kept by probers and dispute evidence. The disclosure levels are those of the
+attestation manifest
 ([claims.md](claims.md) §5); a provider may raise its own data to `public`.
 Because the log is public, anything an input needs for recomputation is
 public at least as a digest; this is the price of a score anyone can check.

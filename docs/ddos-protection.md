@@ -183,6 +183,7 @@ counts.
 | Barter loops: two groups serving each other to inflate balances | Symmetric loops net to zero; reciprocal usage counts once in reputation ([contribution-rule.md](contribution-rule.md) §7) |
 | Peering as a flood or exfiltration channel | Agreements need the owner's administrator threshold; replication streams are metered, bounded by the agreement's scope and the peer's quota; destinations are attested network nodes only ([peering.md](peering.md) §8) |
 | Token farming for secure storage | Tokens are issued only to authenticated members and charged to their obligation; double spending refused |
+| Read draining: anonymous reads of a publisher's public content to exhaust its allocation | Per-source read limits at gateways; the publisher sets a serving cap per epoch |
 | Failover flapping to force repeated promotions | Health quorum of other groups' probers, a governed minimum time between failovers, fencing tokens |
 
 ### 5.10 Vote and record spam

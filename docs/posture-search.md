@@ -16,7 +16,11 @@
 | Peering state | Whether a provider accepts peering, and the drill state of agreements the asker is party to |
 
 Tenant-private registry records are never published and never searchable.
-The index is derived from directory records and rebuilt at any time.
+The index is derived from directory records and rebuilt at any time. The
+index learns record keys from `record-published` log entries and fetches each
+record by key; rebuilding replays the log from any checkpoint. Drill state is
+evaluated by the asker's own agent from its agreements and the logged
+`failover-drill` entries, never by the index.
 
 ## 2. The requirement language
 
@@ -28,7 +32,7 @@ constraint, a peering placement profile and a call policy. Paths cover:
 |---|---|---|
 | Hardware root class | `platform.class`, `platform.root.vendor` | `measured` |
 | Computing class | `platform.confidential_class`, `workload.class` | `measured` |
-| Key custody | `keys[*].storage` (`tpm`, `hsm`, `secure-element`, `cloud-kms`), `keys[*].locality` | `measured` or `endorsed` |
+| Key custody | `keys[*].storage` (`tpm`, `hsm`, `secure-element`, `cloud-kms`), `keys[*].locality`, `keys[*].provider` | `measured` or `endorsed`; `keys[*].provider` `endorsed` (by the cloud) or `declared` |
 | Validated key provider | `keys[*].validations[*]` (`scheme == fips-140-3`, `status == active`, `certificate`) | `endorsed` (the validation authority) with the module binding's own class |
 | Firmware and measured boot | `boot.secure_boot`, `boot.firmware.patch_age_days`, `os.ima.enforcing`, `node_image.governed` | `measured` |
 | Jurisdiction and site | `operator.jurisdiction`, `node.site`, `node.region` | `declared`, or `endorsed` by a cloud; contradictions with measured region flagged |
@@ -74,6 +78,11 @@ manifest head with its countersignature and log receipt) and, per match, the
 claim classes. The consumer's client verifies every envelope, the receipt
 against a co-signed checkpoint and, before using anything, appraises the node
 with its own Verifier. Results are not complete by design, and say so.
+
+Index nodes are found by their `node-record`, which carries the `index` role.
+A client asks at least two index nodes of different operators and merges the
+results. A record returned by one and missing from another is still verified,
+and is used if it verifies.
 
 Ranking: proven match first, then operator score, then freshness of evidence.
 
