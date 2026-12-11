@@ -11,8 +11,11 @@
 #     becomes the network's public site.
 #   - No credential shapes in tracked files.
 #   - The network's Go code (the root module), with the Go of go.mod: gofmt,
-#     go vet, the unit tests with the race detector, and each fuzz target for
-#     a short, bounded run.
+#     go vet, the stack-import guard, the unit tests with the race detector,
+#     and each fuzz target for a short, bounded run. The guard fails the gate
+#     when the network imports a stack module other than
+#     go-trusted-platform/sdk/go, by an import in its own packages (tests
+#     included) or a direct requirement in go.mod (docs/contract.md, Rules).
 # It needs no secret and only reads the repository. A push to main runs the
 # gate too, so main's tip carries a CI Gate result.
 name: CI
@@ -94,6 +97,23 @@ jobs:
 
       - name: go vet
         run: go vet ./...
+
+      # The network reaches the stack only through the platform SDK's named
+      # re-export set. Any other stack module imported by this module's
+      # packages or tests, or required directly in go.mod, fails the gate.
+      # The SDK's own dependencies are its business, so indirect
+      # requirements are not checked.
+      - name: Only the platform SDK among stack modules
+        run: |
+          stack='(^|/)(go-trusted-platform|go-quicbaas|go-xkms|go-qrdb|go-quicraft|go-objstore|go-blockstore|go-frost)(/|$)'
+          sdk='(^|/)go-trusted-platform/sdk/go(/|$)'
+          found=$( { go list -f '{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}{{"\n"}}{{join .XTestImports "\n"}}' ./...
+                     go list -m -f '{{if not (or .Main .Indirect)}}{{.Path}}{{end}}' all; } \
+            | grep -E "$stack" | grep -Ev "$sdk" | sort -u || true)
+          if [ -n "$found" ]; then
+            echo "::error::stack modules other than go-trusted-platform/sdk/go: $found"
+            exit 1
+          fi
 
       - name: Unit tests with the race detector
         run: go test -race -count=1 ./...
