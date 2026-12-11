@@ -16,7 +16,7 @@ What it refuses, on every line of every tracked text file:
   asn    an AS number (AS64500, ASN 64500, AS 64500) outside the
          documentation ranges (RFC 5398: 64496-64511, 65536-65551)
   host   a host name under an internal-only suffix (.internal, .lan,
-         .corp, .home.arpa), except the placeholder example.internal
+         .corp, .home.arpa, .local, .localdomain, .intranet, .private)
 
 Examples in documents use the documentation ranges above. A real value goes
 in the private operations repository, never here.
@@ -37,13 +37,12 @@ IPV6 = re.compile(
     r"|(?:[0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{0,4}::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)"
     r"(?:/(\d{1,3}))?(?![\w:])")
 ASN = re.compile(r"\bAS(?:N)?[ :]?(\d{1,10})\b")
-HOST = re.compile(r"\b((?:[A-Za-z0-9-]+\.)+(?:internal|lan|corp|home\.arpa))\b")
+HOST = re.compile(r"\b((?:[A-Za-z0-9-]+\.)+(?:internal|lan|corp|home\.arpa|local|localdomain|intranet|private))\b")
 
 DOC_V4 = [ipaddress.ip_network(n) for n in
           ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "127.0.0.0/8", "0.0.0.0/32")]
 DOC_V6 = [ipaddress.ip_network(n) for n in ("2001:db8::/32", "::1/128", "fe80::/10", "::/128")]
 DOC_ASN = list(range(64496, 64512)) + list(range(65536, 65552))
-HOST_ALLOW = {"example.internal"}
 
 
 def _within(addr, prefixlen, allowed):
@@ -69,8 +68,7 @@ def scan_line(line):
         if int(m.group(1)) not in DOC_ASN:
             found.append(("asn", m.group(0)))
     for m in HOST.finditer(line):
-        if m.group(1).lower() not in HOST_ALLOW:
-            found.append(("host", m.group(0)))
+        found.append(("host", m.group(0)))
     return found
 
 

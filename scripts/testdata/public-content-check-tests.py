@@ -30,6 +30,9 @@ REFUSED = [
     ("asn", "ASN " + "396982"),
     ("host", "ssh to gw1" + D + "corp" + D + "internal"),
     ("host", "nas" + D + "lan is down"),
+    ("host", "printer" + D + "local answers"),
+    ("host", "build" + D + "example" + D + "internal"),
+    ("host", "db" + D + "intranet"),
 ]
 
 ALLOWED = [
@@ -37,8 +40,8 @@ ALLOWED = [
     "loopback 127.0.0.1, any 0.0.0.0",
     "v6 example 2001:db8::/32 and 2001:db8:1::5, loopback ::1, fe80::1",
     "example AS64500 and ASN 65550",
-    "the placeholder host example.internal",
-    "handbook ci.yml v1.84.1 and a time 06:53:00Z and 12:30",
+    "a word ending a sentence. Local and private use",
+    "a release v1.84.1 and a time 06:53:00Z and 12:30",
     "RFC 5737, RFC 3849 and RFC 5398",
     "a ratio 3:4 and a version 1.2.3",
 ]

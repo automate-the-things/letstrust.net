@@ -1,29 +1,20 @@
 # CI for letstrust.net, a documentation repository: the `CI Gate` check that
 # the `main` ruleset requires, on a GitHub-hosted runner.
 #
-# Adapted from the handbook's docs-ci.yml template v7
-# (software/templates/github-actions/docs-ci.yml), the gate for repositories
-# whose content is documentation, as the handbook's own GitHub copy
-# (.github/workflows/docs-ci.yml) is. The changes from the template:
-#   - The job is named `CI Gate`, the context this repository's ruleset
-#     requires, not `Docs Gate`.
-#   - It runs on github.com (hosted `ubuntu-latest`); the template's
-#     `if: github.server_url != 'https://github.com'` is dropped.
-#   - No handbook clone and no secret: this repository's App token cannot read
-#     the handbook, so the link checker is a vendored copy
-#     (scripts/check-doc-links.py). A link into the handbook or another
-#     repository is written as `<repo>/path` in backticks, never linked.
-#   - One check of this repository's own: scripts/public-content-check.py
-#     refuses internal host names, addresses, AS numbers and prefixes in
-#     every tracked file, since this repository becomes the network's public
-#     site.
-#   - A push to main runs the gate too, so main's tip carries a CI Gate result.
-#   - The network's Go code (the root module) is checked in the same job, on
-#     the hosted runner with the Go of go.mod: gofmt, go vet, the unit tests
-#     with the race detector, and each fuzz target for a short run. The
-#     handbook's ci.yml (the Go project template) is not adopted yet: this
-#     repository has no Makefile or toolchain image, and its gates arrive
-#     with the rows that need them.
+# The gate, in order:
+#   - Every markdown link resolves (scripts/check-doc-links.py). A link into
+#     another repository is written as `<repo>/path` in backticks, never
+#     linked.
+#   - The public-content check's own tests pass, then the check itself:
+#     scripts/public-content-check.py refuses internal host names, addresses,
+#     AS numbers and prefixes in every tracked file, since this repository
+#     becomes the network's public site.
+#   - No credential shapes in tracked files.
+#   - The network's Go code (the root module), with the Go of go.mod: gofmt,
+#     go vet, the unit tests with the race detector, and each fuzz target for
+#     a short, bounded run.
+# It needs no secret and only reads the repository. A push to main runs the
+# gate too, so main's tip carries a CI Gate result.
 name: CI
 
 on:
@@ -63,8 +54,8 @@ jobs:
       - name: No internal hosts, addresses, AS numbers or prefixes
         run: python3 -I scripts/public-content-check.py
 
-      # Ported verbatim from docs-ci.yml v7's inline scan: only the shapes that
-      # are credentials by construction, so it needs no baseline.
+      # Only the shapes that are credentials by construction, so the scan needs
+      # no baseline.
       - name: No credentials in tracked files
         run: |
           set -e
@@ -107,11 +98,13 @@ jobs:
       - name: Unit tests with the race detector
         run: go test -race -count=1 ./...
 
+      # Minimisation of a new interesting input is bounded too, so a target
+      # cannot stall the job past its fuzz time.
       - name: Each fuzz target, 30 seconds
         run: |
           set -e
           for pkg in $(go list ./...); do
             for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
-              go test -run '^$' -fuzz "^${target}\$" -fuzztime 30s "$pkg"
+              go test -run '^$' -fuzz "^${target}\$" -fuzztime 30s -fuzzminimizetime 10s "$pkg"
             done
           done
