@@ -2,11 +2,11 @@
 
 > **Status: NORMATIVE** · Scope: the whole network
 > Conflicts with this document are defects. Fix them here first.
-> Markers used in every page of this folder: **[new]** marks design introduced with this architecture rather than carried from the network's earlier pages; **[confirm]** marks a fact about an external system (a protocol, a routing practice, a payment rule, a hardware feature) that must be confirmed against its primary source before the row that relies on it is built.
+> Marker used in every page of this folder: **[confirm]** marks a fact about an external system (a protocol, a routing practice, a payment rule, a hardware feature) that must be confirmed against its primary source before the row that relies on it is built.
 
 ---
 
-letstrust.net is the free tier of LetsTrust: a peer-to-peer network on which
+letstrust.net is the free P2P tier of the trusted platform: a peer-to-peer network on which
 members offer their own resources (storage, network, GPU, compute and more),
 store data so that only they can reassemble it,
 run and consume trusted services on trusted and confidential computing

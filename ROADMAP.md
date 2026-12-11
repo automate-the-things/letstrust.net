@@ -45,7 +45,7 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 
 - **network-admission** — accounts, operators and nodes admitted on a hardware root used once — [#15](https://github.com/automate-the-things/letstrust.net/issues/15) — blocked: network-log-entries, trust-root-set, sdk-attestation-appraisal
 - **trust-root-set** — the network trust-root set, seeded at genesis — [#38](https://github.com/automate-the-things/letstrust.net/issues/38) — blocked: network-genesis, governed-lists, sdk-trust-roots, trust-root-list-sync
-- **ballots** — the voting component's ballots, votes and tally — [#39](https://github.com/automate-the-things/letstrust.net/issues/39) — blocked: network-log-entries, governed-lists
+- **ballots** — the voting component's ballots, votes and tally — [#39](https://github.com/automate-the-things/letstrust.net/issues/39) — blocked: network-log-entries, governed-lists, sdk-webauthn-assertion
 - **ballot-rules** — electorates and weights — [#40](https://github.com/automate-the-things/letstrust.net/issues/40) — blocked: ballots, network-admission
 - **ballot-effects** — effect hooks applied once per outcome — [#41](https://github.com/automate-the-things/letstrust.net/issues/41) — blocked: ballots, governed-lists
 - **ballot-anti-abuse** — sponsorship and eligibility limits on ballots — [#42](https://github.com/automate-the-things/letstrust.net/issues/42) — blocked: ballot-rules
@@ -103,7 +103,7 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 - **contribution-enforcement** — new allocations refused to a group short of the rule — no issue yet — blocked: contribution-rule, ballot-effects
 - **contribution-allowance** — a per-class allowance that needs no offer — no issue yet — blocked: contribution-rule, reputation-gates
 - **class-substitution** — surplus in one class covering part of another — no issue yet — blocked: contribution-rule
-- **peering-agreements** — signed peering agreements between two members — no issue yet — blocked: ballot-rules, requirement-profiles
+- **peering-agreements** — signed peering agreements between two members — no issue yet — blocked: ballot-rules, requirement-profiles, sdk-webauthn-assertion
 - **requirement-profiles** — signed requirement profiles over proven claims — no issue yet — blocked: sdk-manifest-policy, network-search
 - **trusted-service-catalogue** — the catalogue of running trusted services — no issue yet — blocked: trusted-service-publication, network-search, score-snapshots
 - **cell-host-role** — the cell-host role for P2P cell replicas — no issue yet — blocked: confidential-host-role
@@ -143,7 +143,7 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 
 - **projects** — projects registered for funded work — [#62](https://github.com/automate-the-things/letstrust.net/issues/62) — blocked: ballot-rules
 - **feature-proposals** — feature proposals with testable acceptance — [#63](https://github.com/automate-the-things/letstrust.net/issues/63) — blocked: projects, identity-quotas
-- **feature-pledges** — pledges as declared intent — [#64](https://github.com/automate-the-things/letstrust.net/issues/64) — blocked: feature-proposals, ballot-effects
+- **feature-pledges** — pledges as declared intent — [#64](https://github.com/automate-the-things/letstrust.net/issues/64) — blocked: feature-proposals, ballot-effects, sdk-webauthn-assertion
 - **work-claims** — developers claim proposals — [#65](https://github.com/automate-the-things/letstrust.net/issues/65) — blocked: feature-proposals, reputation-gates
 - **feature-acceptance** — maintainers accept a delivery, funders may block — [#66](https://github.com/automate-the-things/letstrust.net/issues/66) — blocked: work-claims, ballot-rules
 - **feature-disputes** — two-house dispute ballots — [#67](https://github.com/automate-the-things/letstrust.net/issues/67) — blocked: feature-acceptance

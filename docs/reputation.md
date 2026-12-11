@@ -26,7 +26,7 @@ and its components.
    itself, and no party vouching for another, is an input.
 2. **Exact recomputation.** Arithmetic is fixed-point integers with a stated
    scale and rounding (no floating point), so every implementation gets the
-   same bits **[new]**.
+   same bits.
 3. **Bounded influence.** No single counterparty, prober, consumer or epoch
    can move a score by more than a governed amount.
 4. **More nodes do not help.** An operator's score is over all its nodes and
@@ -63,7 +63,7 @@ decline to countersign summaries; then that usage earns nothing.
 - **Assignment.** At each epoch, the probers of a node are chosen by a
   deterministic function of the epoch's first co-signed checkpoint root and
   the node ID, from the probers of other related groups, `k` per node (first
-  value 5) **[new]**. Nobody chooses who probes whom, and anyone recomputes
+  value 5). Nobody chooses who probes whom, and anyone recomputes
   the assignment.
 - **What is probed.** Reachability of the node's listed endpoints, a fresh
   attestation challenge answered through the node's manifest endpoint
@@ -85,7 +85,7 @@ decline to countersign summaries; then that usage earns nothing.
 - **Components.** Each input becomes a component in [0, 1] by the rule set's
   per-input function; the subject's score is the weighted geometric mean of its
   components, so one zero component (no affirming verdict) cannot be offset by
-  others **[new]**.
+  others.
 - **Decay.** Each component is an exponentially weighted average over epochs
   with a governed half-life (first values: verdicts and probes 30 days, usage
   90 days, disputes 180 days); a failure enters at full weight in the epoch it
@@ -130,7 +130,7 @@ flowchart LR
 | Attack | Defence |
 |---|---|
 | A provider runs fake consumers to countersign usage | Usage earns only from consumers outside the provider's related group; each consumer's contribution is capped per provider per epoch; a consumer's weight is its own `member` score, so new or idle consumers count little |
-| Two providers trade usage | Reciprocal usage between two related groups counts once, at the smaller side, per epoch **[new]** |
+| Two providers trade usage | Reciprocal usage between two related groups counts once, at the smaller side, per epoch |
 | A provider probes itself | Probers are assigned by the checkpoint, from other related groups; median of `k` |
 | A ring of probers covers each other | Assignment is unpredictable before the epoch's checkpoint; the median needs a majority of the `k` probers in the ring; a prober's deviation history removes it |
 | Many nodes to raise an operator | Operator score is a mean over its nodes; admissions per operator per epoch are limited |

@@ -47,10 +47,10 @@ for `tcg-ek` does not end an image signature.
 | Phase | Changes to the set | Why |
 |---|---|---|
 | Bootstrap | By `trust-root-change` ballot, with the genesis key set's countersignature required on the outcome | The electorate is small and mostly the founding operator's peers; the vote runs from the first day so the mechanism is proven, but a captured early electorate cannot add a root |
-| Community | By `trust-root-change` ballot alone; a simple majority of votes cast decides whether a certificate is in the set | The network's own decision, as the founding design requires |
+| Community | By `trust-root-change` ballot alone; a simple majority of decisive votes (abstain is not decisive) decides whether a certificate is in the set | The network's own decision, as the founding design requires |
 
 The bootstrap phase ends, and the countersignature requirement lapses, at the
-first checkpoint at which all of these hold **[new]**: the `operators`
+first checkpoint at which all of these hold: the `operators`
 electorate has at least 25 entries; no related group holds more than 10 % of
 it; and entries span at least three jurisdictions. The criteria measure the
 electorate, not a calendar or a launch stage. They are a governed parameter

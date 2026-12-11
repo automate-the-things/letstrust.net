@@ -74,9 +74,9 @@ M × (1 − s) ≥ 1.53   ⇒   s ≤ 1 − 1.53 / M
 | 2x | 23.5 % | Offers twice its raw allocation |
 | 3x | 49.0 % | Offers three times; a member storing 20 GB at three replicas offers 180 GB |
 
-**Recommendation: 2x on raw allocation.** It is self-sustaining with margin,
+**The rule is 2x on raw allocation.** It is self-sustaining with margin,
 it carries about a quarter of the load from phones, laptops and other
-non-hosting members, and it keeps the entry cost low. Raise to 3x by ballot
+non-hosting members, and it keeps the entry cost low. A ballot raises it to 3x
 when the share of non-hosting allocation approaches 20 % or proven free
 capacity falls below 25 % of proven capacity; both figures are published each
 epoch on the network status page.
@@ -84,14 +84,14 @@ epoch on the network status page.
 ## 3. Units and substitution between classes
 
 - The rule is per class: storage offsets storage, compute offsets compute.
-- **Substitution** **[new]**: a governed table lets a group cover at most
+- **Substitution**: a governed table lets a group cover at most
   50 % of one class's obligation with surplus proven capacity of another
   class, at a fixed ratio per pair (for example GPU-hours against
   storage byte-months). The ratios are set and changed only by `rule-change`
   ballots, are published, and apply only to meeting the rule. They are not an
   exchange: nothing is traded, transferred or priced, and the cap keeps every
   class's supply tied to its own demand.
-- Recommendation: allow substitution with the 50 % cap, so a member with GPUs
+- Substitution is allowed with the 50 % cap, so a member with GPUs
   and no spare disk can still store data, while storage supply still grows
   with storage demand.
 

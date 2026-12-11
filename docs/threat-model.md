@@ -49,7 +49,7 @@
 | Compromised vendor root | Council quarantine, ratification, effect on nodes | [trust-roots.md](trust-roots.md) |
 | Statement shown as fact | Classes, capability records, mandatory claims | [claims.md](claims.md), [posture-search.md](posture-search.md) |
 | Provider reads a consumer's workload | Hosting rules: confidential units only on confidential hosts; consumer's own appraisal before key release | [roles.md](roles.md) |
-| Split view of the log | Co-signers with `2t − n > f`; checkpoint gossip | [architecture.md](architecture.md) §7 |
+| Split view of the log | Co-signers with `2t − n > f`; checkpoint gossip | [architecture.md](architecture.md) §8 |
 | Score or tally manipulation | Deterministic rules, publisher threshold, recompute and fault proof | [reputation.md](reputation.md), [voting.md](voting.md) |
 | Self-dealing and collusion | Related groups, caps, reciprocity discount, random probe assignment | [reputation.md](reputation.md) §6 |
 | Sybil voting | Identity-based electorates with tenure and reputation floors; snapshot | [voting.md](voting.md) §3, §11 |

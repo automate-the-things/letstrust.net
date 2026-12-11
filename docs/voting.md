@@ -54,7 +54,7 @@ cannot choose its electorate or threshold.
 |---|---|
 | `equal` | 1 |
 | `pledge` | The amount of the entry's standing pledge on the subject at the snapshot, in the subject's currency unit as recorded by the payment service; zero before payments are enabled, when pledges count as declared amounts only ([funded-features.md](funded-features.md) §4) |
-| `reputation-capped` **[new]** | The entry's reputation, capped so no entry exceeds a governed share of the total |
+| `reputation-capped` | The entry's reputation, capped so no entry exceeds a governed share of the total |
 
 - Weight is fixed at the snapshot. Pledges, reputation or membership gained
   after it count nothing for this ballot.
@@ -118,7 +118,7 @@ stateDiagram-v2
 - Anyone runs the tally command against the log. A published outcome that
   differs from the recount is a provable fault: the recount and the log
   positions are the proof, and the publishers that signed it lose the role by
-  rule ([reputation.md](reputation.md) §6).
+  rule ([reputation.md](reputation.md) §5).
 - Ties fail closed: the subject keeps its current state.
 
 ## 7. Effects
@@ -159,7 +159,7 @@ rules cannot be loosened by a weaker vote.
 | `dispute` | `maintainers(project)` and `funders(feature)` in two houses | `equal` and `pledge` | each house 1 voter | both houses > 50 % | 14 days | `dispute` |
 | `ballot-kind-change` | `operators` | `equal` | 30 % and 20 voters | ≥ 2/3 | 28 days | `ballot-kind` |
 
-The numbers are the first governed values **[new]**, changed only by
+The numbers are the first governed values, changed only by
 `rule-change`. Until the electorate meets the hand-over criteria in
 [trust-roots.md](trust-roots.md) §3, an outcome of the kinds `trust-root-change`,
 `seat`, `rule-change` and `ballot-kind-change` also needs the genesis key

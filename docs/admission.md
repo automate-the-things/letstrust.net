@@ -42,7 +42,7 @@ logged history stays.
   the accepted terms version is logged with the first admission.
 - Operator identity for reputation and votes is the account. Accounts linked
   by a shared administrator authenticator, a shared recovery share holder or a
-  declared affiliation are one **related group** **[new]**
+  declared affiliation are one **related group**
   ([reputation.md](reputation.md) §6, [voting.md](voting.md) §3).
 
 ## 3. Nodes

@@ -92,7 +92,7 @@ flowchart TB
 - Pre-authentication limits per source address and per aggregated prefix
   (IPv4 /24, IPv6 /48 first values) use the stack's pre-authentication rate
   limit, configured on each listener.
-- **Adaptive puzzle** **[new]**: account creation, the one anonymous path
+- **Adaptive puzzle**: account creation, the one anonymous path
   that creates durable state, requires a client puzzle when the creation rate
   passes a governed threshold, with difficulty rising with load. Devices
   never get puzzles: device first contact is bound to an enrolment code or a

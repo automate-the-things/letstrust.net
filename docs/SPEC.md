@@ -17,7 +17,7 @@ The network is built on the trusted platform and reaches the stack only through 
 - Owns the network's code, its runbooks, its onboarding guides, its public status and its public site.
 - Imports the stack only through the go-trusted-platform SDK's named re-export set; never a go-quicbaas, go-xkms, go-qrdb or lower package directly. A generic feature the network needs from below is a row in the owning project, worded for every deployment, and a re-export in the platform SDK; never a parallel implementation here.
 - Runs no CA, Verifier, key store, transparency log, database or placement engine of its own: it uses the stack's, deployed for the network.
-- Never holds an internal host name, an address, the AS number or a prefix; examples use the documentation ranges (RFC 5737, RFC 3849, RFC 5398), and CI refuses the rest.
+- Never holds an internal host name, an address, the AS number or a prefix; examples use the documentation ranges (RFC 5737, RFC 3849, RFC 5398). CI refuses any other address, AS number or prefix, and any host name under an internal-only suffix.
 - No token, no coin, no blockchain ledger.
 - Nothing is published or deployed without the owner's go.
 
@@ -25,7 +25,7 @@ The network is built on the trusted platform and reaches the stack only through 
 
 | Feature | Status | Requirements | Detail |
 |---|---|---|---|
-| network-site | planned | The public explainer site (#4): what the network is, the three offerings and the three modes, the current launch stage, and the entry points to the guides. It follows the company website's launch. It is published only with the owner's go. | none |
+| network-site | planned | The public explainer site (#4): what the network is, what members offer (storage, network, GPU and compute capacity, trusted services and secure storage) and the three modes, the current launch stage, and the entry points to the guides. It follows the company website's launch. It is published only with the owner's go. | none |
 | tenant-onboarding | planned | The tenant guide (#5): reach a gateway, register a hardware authenticator as the first administrator, hold the recovery shares, and enrol devices by claim. It states the account limits and the failure cases the platform returns. | none |
 | operator-onboarding | planned | The operator guide and terms (#6): the operator account, the operator terms, qualifying hardware, the admission request, the node states and the typed refusals. It explains how a node's roles are granted and lost. At stage 0 it serves invited operators only. | none |
 | service-publishing | planned | The service publisher guide (#7): how a Hybrid deployment publishes service and resource records. It explains attested attributes against stated ones, quotas, delisting, and how a record appears in network search. The records and the search it explains are this repository's `published-records` and `network-search`. | none |

@@ -33,8 +33,8 @@ Protected header, every field required:
 | Algorithm | `alg` (1) | A suite on the governed suite list |
 | Key ID | `kid` (4) | Digest of the signer's public key, with its hash algorithm |
 | Object type | `typ` (16) | One name from §5 |
-| Major version | Private label `-70001` **[new]** | The payload schema's major |
-| Network ID | Private label `-70002` **[new]** | Equal to the verifier's network ID |
+| Major version | Private label `-70001` | The payload schema's major |
+| Network ID | Private label `-70002` | Equal to the verifier's network ID |
 
 - **Hybrid signatures.** The default suite is a composite of a classical and
   an ML-DSA signature, carried as one COSE signature under the composite
@@ -50,7 +50,7 @@ Protected header, every field required:
   form. Such a signature is classical until authenticators support a
   post-quantum suite; objects a person signs that carry lasting effect (votes,
   pledges, acceptances) are countersigned by the account's hybrid key held in
-  the stack's KMS **[new]**.
+  the stack's KMS.
 
 ## 3. Schema rule
 
