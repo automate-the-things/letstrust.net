@@ -1,25 +1,17 @@
 # CI for letstrust.net, a documentation repository: the `CI Gate` check that
 # the `main` ruleset requires, on a GitHub-hosted runner.
 #
-# Adapted from the handbook's docs-ci.yml template v7
-# (software/templates/github-actions/docs-ci.yml), the gate for repositories
-# whose content is documentation, as the handbook's own GitHub copy
-# (.github/workflows/docs-ci.yml) is. The changes from the template:
-#   - The job is named `CI Gate`, the context this repository's ruleset
-#     requires, not `Docs Gate`.
-#   - It runs on github.com (hosted `ubuntu-latest`); the template's
-#     `if: github.server_url != 'https://github.com'` is dropped.
-#   - No handbook clone and no secret: this repository's App token cannot read
-#     the handbook, so the link checker is a vendored copy
-#     (scripts/check-doc-links.py). A link into the handbook or another
-#     repository is written as `<repo>/path` in backticks, never linked.
-#   - One check of this repository's own: scripts/public-content-check.py
-#     refuses internal host names, addresses, AS numbers and prefixes in
-#     every tracked file, since this repository becomes the network's public
-#     site.
-#   - A push to main runs the gate too, so main's tip carries a CI Gate result.
-# The handbook's ci.yml (the Go project template) does not apply: this
-# repository has no Go module, Makefile or toolchain image.
+# The gate, in order:
+#   - Every markdown link resolves (scripts/check-doc-links.py). A link into
+#     another repository is written as `<repo>/path` in backticks, never
+#     linked.
+#   - The public-content check's own tests pass, then the check itself:
+#     scripts/public-content-check.py refuses internal host names, addresses,
+#     AS numbers and prefixes in every tracked file, since this repository
+#     becomes the network's public site.
+#   - No credential shapes in tracked files.
+# It needs no secret and only reads the repository. A push to main runs the
+# gate too, so main's tip carries a CI Gate result.
 name: CI
 
 on:
@@ -59,8 +51,8 @@ jobs:
       - name: No internal hosts, addresses, AS numbers or prefixes
         run: python3 -I scripts/public-content-check.py
 
-      # Ported verbatim from docs-ci.yml v7's inline scan: only the shapes that
-      # are credentials by construction, so it needs no baseline.
+      # Only the shapes that are credentials by construction, so the scan needs
+      # no baseline.
       - name: No credentials in tracked files
         run: |
           set -e
