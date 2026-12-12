@@ -91,6 +91,6 @@
   affiliation entries.
 - Classical signatures where no post-quantum form exists yet, as
   [signed-objects.md](signed-objects.md) §8 lists them: FIDO2 assertions
-  (countersigned by the account key), transport certificates until
-  post-quantum certificates, blind storage tokens, and hardware evidence
+  (countersigned by the account key), the TPM P-384 half of a node's
+  identity (always paired with ML-DSA-87), blind storage tokens, and hardware evidence
   chains **[confirm]**.

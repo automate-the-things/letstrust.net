@@ -9,9 +9,8 @@
 ## 1. Network identity
 
 - The genesis document holds the network name; the genesis key set with its
-  size and threshold; the network CA root certificate, whose key comes from a
-  `threshold-ca` key generation among the genesis CA-issuer holders, and its
-  issuance quorum ([admission.md](admission.md) §6); the first holders of
+  size and threshold; the genesis CA-issuer seat keys (ML-DSA-87) and the issuance
+  quorum ([admission.md](admission.md) §6); the first holders of
   every seat (log node, co-signer with the co-signer threshold, CA issuer,
   Verifier, gateway, token issuer, and the five security council seats held by
   letstrust.net's named custodians, [trust-roots.md](trust-roots.md) §5); the
@@ -176,7 +175,7 @@ refuses an unknown kind or major.
 | `affiliation-declared`, `affiliation-merged` | The accounts joined, reason class | [admission.md](admission.md) §2 |
 | `admission`, `admission-revoked`, `admission-suspended` | Admission certificate digest, operator, hardware-root uniqueness value, attested attributes | [admission.md](admission.md) |
 | `admission-reinstated` | Admission certificate digest, verdict digest, trust root | [admission.md](admission.md) §3 |
-| `ca-ceremony` | Kind (`dkg`, `refresh` or `reshare`), participants, group key digest | [admission.md](admission.md) §6 |
+| `ca-ceremony` | Kind (`seat-key`, `seat-rotate` or `seat-retire`), seat, key digest | [admission.md](admission.md) §6 |
 | `capability-digest` | Capability record digest | [claims.md](claims.md) |
 | `record-published` | Kind, owner, name, sequence, record digest; appended by the publisher when it puts an `offer-record`, `service-record`, `resource-record`, `attestation-manifest` or `plugin-listing` | [posture-search.md](posture-search.md) §1 |
 | `verifier-admitted`, `verifier-removed` | Verifier identity and operator | [roles.md](roles.md) |
@@ -204,20 +203,18 @@ and affiliation entries at a checkpoint.
 
 ## 7. Transport
 
-- QUIC (RFC 9000) with TLS 1.3, hybrid ML-KEM key exchange through the
-  stack's QUIC configuration.
+- QUIC (RFC 9000) with TLS 1.3. Key exchange is ML-KEM-1024 and X25519,
+  both required, through the stack's QUIC configuration.
 - **Who authenticates.** Node-to-node protocols authenticate both sides with
   the admission certificate, accepted only as [admission.md](admission.md) §6
   states. First-contact protocols on anycast authenticate the server only.
   Account and administrator sessions authenticate the client with the account
   key or a WebAuthn assertion over the exporter value. Device sessions use the
   device's enrolment credential.
-- Until the TLS stack supports post-quantum certificates, a classical
-  certificate is used, and the first message is a signature by the
-  post-quantum key in the peer's admission certificate over the session's
-  exporter value and the network ID; a session without it is closed
-  **[confirm: the Go standard library's post-quantum certificate status at
-  build time]**.
+- TLS carries the admission certificate, and the handshake is signed by the
+  node's TPM P-384 key. The first message is an ML-DSA-87 signature by the
+  node's ML-DSA key over the session's exporter value and the network ID; a
+  session without it is closed ([admission.md](admission.md) §9).
 - One ALPN identifier per protocol major. A node accepts its current and
   previous major; the previous major is refused from the epoch
   [voting.md](voting.md) §7 sets for it.
@@ -231,8 +228,12 @@ and affiliation entries at a checkpoint.
   algorithm]**.
 - Classical exceptions, each listed here and in
   [threat-model.md](threat-model.md) §4: FIDO2 assertions (countersigned by
-  the account key), transport certificates until post-quantum certificates
-  (§7), blind storage tokens, and hardware evidence chains **[confirm]**.
+  the account key), the TPM P-384 half of a node's identity, always paired
+  with its ML-DSA-87 half ([admission.md](admission.md) §9), blind storage
+  tokens, and hardware evidence chains **[confirm]**.
+- Anchors: the genesis document and `trust-root-emergency` actions are
+  signed with ML-DSA-87 and SLH-DSA, both required
+  ([admission.md](admission.md) §9).
 - Record sizes, lifetimes, quotas, rate limits, thresholds and periods are
   governed parameters. First values are in each network's genesis document:
   the test network's from the design pages, production's from the stage 0

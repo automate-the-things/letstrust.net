@@ -101,8 +101,8 @@ list. Privileged nodes run a sealed, measured image with no operator shell.
   signer's current capability record.
 - **Upgrades.** A role key's release policy names the governed measurement
   list, not one measurement. When a holder's measurement is retired, the key
-  is rotated (or, for a CA share, reshared, [admission.md](admission.md) §6)
-  by a logged ceremony before the retirement window ends, and the new public
+  is rotated (for a CA-issuer seat, a new seat key registered,
+  [admission.md](admission.md) §6) by a logged ceremony before the retirement window ends, and the new public
   key replaces the old in the seat list at that checkpoint. After the
   retirement the old key signs nothing.
 - **Compromise.** A holder replaces a role key with a `role-key-change`

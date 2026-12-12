@@ -27,14 +27,14 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 - **design-pages** — the network's design pages in this repository's docs/ — [#11](https://github.com/automate-the-things/letstrust.net/issues/11) — blocked: p2p-docs-pointer
 - **network-environments** — test and production networks and the DNS names, decided by the owner with the maintainers — [#12](https://github.com/automate-the-things/letstrust.net/issues/12) — Dev complete, externally blocked: the owner's decision on networks and DNS names
 - **signed-objects** — the signed envelope, schemas and object types — [#34](https://github.com/automate-the-things/letstrust.net/issues/34) — blocked: sdk-signed-envelopes
-- **network-genesis** — the genesis document and its ceremony — [#35](https://github.com/automate-the-things/letstrust.net/issues/35) — blocked: signed-objects, sdk-signed-envelopes, sdk-threshold-ca, threshold-ca
+- **network-genesis** — the genesis document and its ceremony — [#35](https://github.com/automate-the-things/letstrust.net/issues/35) — blocked: signed-objects, sdk-signed-envelopes, sdk-multisig-ca, multisig-ca, slh-dsa-suite
 - **network-log-entries** — the network's entries on the transparency log — [#16](https://github.com/automate-the-things/letstrust.net/issues/16) — blocked: signed-objects, sdk-transparency-log, log-cosigning
 - **governed-lists** — the governed lists as pure functions of the log — [#36](https://github.com/automate-the-things/letstrust.net/issues/36) — blocked: network-log-entries
 - **network-node-agent** — the network agent as a platform plugin unit — [#37](https://github.com/automate-the-things/letstrust.net/issues/37) — blocked: sdk-quic-transport, plugin-host-for-agent
 
 ### Phase 1: Admission, classes, trust-root set, roles, voting core, resource registry
 
-- **network-admission** — accounts, operators and nodes admitted on a hardware root used once — [#15](https://github.com/automate-the-things/letstrust.net/issues/15) — blocked: network-log-entries, trust-root-set, sdk-attestation-appraisal, sdk-signed-envelopes, sdk-threshold-ca, threshold-ca
+- **network-admission** — accounts, operators and nodes admitted on a hardware root used once — [#15](https://github.com/automate-the-things/letstrust.net/issues/15) — blocked: network-log-entries, trust-root-set, sdk-attestation-appraisal, sdk-signed-envelopes, sdk-multisig-ca, multisig-ca, sdk-enroll-01, enroll-01-evidence, tpm-composite-identity
 - **trust-root-set** — the network trust-root set, seeded at genesis — [#38](https://github.com/automate-the-things/letstrust.net/issues/38) — blocked: network-genesis, governed-lists, sdk-trust-roots, trust-root-list-sync
 - **ballots** — the voting component's ballots, votes and tally — [#39](https://github.com/automate-the-things/letstrust.net/issues/39) — blocked: network-log-entries, governed-lists, sdk-webauthn-assertion
 - **ballot-rules** — electorates and weights — [#40](https://github.com/automate-the-things/letstrust.net/issues/40) — blocked: ballots, network-admission
@@ -57,7 +57,7 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 - **pre-auth-limits** — pre-authentication limits per source and prefix — [#48](https://github.com/automate-the-things/letstrust.net/issues/48) — blocked: network-node-agent, sdk-quic-transport
 - **identity-quotas** — proof of admission and quotas on every write — [#49](https://github.com/automate-the-things/letstrust.net/issues/49) — blocked: network-directory
 - **reflection-guard** — network nodes never amplify toward a third party — [#50](https://github.com/automate-the-things/letstrust.net/issues/50) — blocked: network-node-agent
-- **network-ca** — the network CA's share refresh and resharing on seat change — no issue yet — blocked: threshold-ca, sdk-threshold-ca, roles, ballot-effects, network-log-entries
+- **network-ca** — the CA-issuer seats' key lifecycle on seat change — no issue yet — blocked: multisig-ca, sdk-multisig-ca, roles, ballot-effects, network-log-entries
 
 ### Phase 3: Offers, capacity proofs, metering, publication, usage, probes, trusted-service publication
 
@@ -164,6 +164,6 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 
 ## Dependencies
 
-- Upstream: go-trusted-platform's SDK (named re-export set) and generic rows in lower projects, each worded for every deployment and filed in its owning project. Phase 0 needs go-trusted-platform `sdk-signed-envelopes`, `sdk-transparency-log`, `sdk-quic-transport`, `sdk-threshold-ca`, `plugin-host-for-agent` and `p2p-docs-pointer`, go-qrdb `log-cosigning` and go-xkms `threshold-ca`; phase 1 needs go-trusted-platform `sdk-attestation-appraisal`, `sdk-trust-roots` and `sdk-webauthn-assertion`, and go-xkms `trust-root-list-sync` and `cca-evidence`; later phases need the rest (placement, replication with async replica and fencing, tenant cells, traffic and resource metering, units, the manifest endpoint, the service registry, the plugin catalogue, node tunnels and gateway routes, key release, secret sharing, the measured erasure claim, manifest policy, verifiable logs, secure storage and its dispersal, anonymous tokens, GPU evidence and assignment, anycast origination), each named in the blocker of the row that uses it.
+- Upstream: go-trusted-platform's SDK (named re-export set) and generic rows in lower projects, each worded for every deployment and filed in its owning project. Phase 0 needs go-trusted-platform `sdk-signed-envelopes`, `sdk-transparency-log`, `sdk-quic-transport`, `sdk-multisig-ca`, `plugin-host-for-agent` and `p2p-docs-pointer`, go-qrdb `log-cosigning` and go-xkms `multisig-ca` and `slh-dsa-suite`; phase 1 needs go-trusted-platform `sdk-attestation-appraisal`, `sdk-trust-roots`, `sdk-webauthn-assertion` and `sdk-enroll-01`, and go-xkms `trust-root-list-sync`, `cca-evidence`, `enroll-01-evidence` and `tpm-composite-identity`; later phases need the rest (placement, replication with async replica and fencing, tenant cells, traffic and resource metering, units, the manifest endpoint, the service registry, the plugin catalogue, node tunnels and gateway routes, key release, secret sharing, the measured erasure claim, manifest policy, verifiable logs, secure storage and its dispersal, anonymous tokens, GPU evidence and assignment, anycast origination), each named in the blocker of the row that uses it.
 - Upstream: the company website, which launches before network-site.
 - Downstream: none.

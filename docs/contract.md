@@ -10,8 +10,8 @@
 |---|---|---|---|---|---|
 | 1 | Key generation, sign and verify with any go-xkms suite, hybrid included | Account, node, role keys | go-xkms | Partly (`kms` exists; post-quantum and hybrid suites below) | gtp `sdk-signed-envelopes` (key generation in every suite, hybrid included, and COSE_Sign1 and COSE_Sign create and verify) |
 | 2 | COSE_Sign1 and COSE_Sign create and verify | Every network object | go-xkms | Below (drafted) | gtp `sdk-signed-envelopes` |
-| 3 | CA issuance; ACME `device-attest-01` | Admission | go-xkms | Partly (`ca` exists; ACME below) | gtp `sdk-attestation-appraisal` |
-| 4 | Threshold CA: key generation, issuance by a quorum of CA-issuer shares (hybrid: a FROST signature for the classical half, a quorum of ML-DSA signatures for the post-quantum half), refresh, resharing | The network CA held by CA-issuer seats, its key generated at genesis | go-xkms over go-frost | Missing | go-xkms `threshold-ca`; go-frost `dkg`, `resharing`; gtp `sdk-threshold-ca` |
+| 3 | CA issuance; ACME `enroll-01` (TCG-CSR-IDEVID with credential activation) | Admission | go-xkms, go-trusted-platform | Partly (`ca` and the platform's TPM `enroll-01` exist; the network's evidence variants below, row 48) | gtp `sdk-enroll-01` |
+| 4 | Multi-signature CA: an X.509 certificate whose signature is a set of ML-DSA-87 signatures by distinct seat keys, at least a quorum, verified against a caller-given seat list | The network CA held by CA-issuer seats, no CA private key anywhere | go-xkms | Missing | go-xkms `multisig-ca`; gtp `sdk-multisig-ca` |
 | 5 | Verifier appraisal; attestation results with per-claim class; verifier registry | Admission, capability records, consumers' appraisals | go-xkms | Below | gtp `sdk-attestation-appraisal` |
 | 6 | Evidence formats: TPM, DICE, SEV-SNP, TDX | Trusted and confidential classes | go-xkms | Below (TPM, DICE shipped; SEV-SNP, TDX drafted) | gtp `sdk-attestation-appraisal` |
 | 7 | Evidence format: Arm CCA realm token | Confidential class `cca` | go-xkms | Missing | go-xkms `cca-evidence` |
@@ -55,8 +55,11 @@
 | 45 | Threshold secret sharing of a caller-held key (split m-of-n, recover) | Manifest backup among peers | go-xkms | Below (to be checked against the account recovery shares) | gtp `sdk-secret-sharing` |
 | 46 | Encrypted node tunnels joining nodes of different deployments to one tenant network | Cross-provider placement | go-trusted-platform | Missing | gtp `sdk-node-tunnels` |
 | 47 | Gateway routes and addresses for another deployment's tenant | Network offering, tunnelled node addresses | go-trusted-platform | Missing | gtp `sdk-gateway-routes` |
+| 48 | `enroll-01` evidence variants: a vTPM EK endorsed by the SEV-SNP, TDX or CCA report that binds it; the DICE variant (alias key, signed challenge) | Admission of confidential-VM and DICE nodes | go-xkms | Missing | go-xkms `enroll-01-evidence`; gtp `sdk-enroll-01` |
+| 49 | Composite TPM identity: an ML-DSA-87 key sealed under a PCR policy with an ECDSA P-384 key generated in the TPM and certified by the IAK, used as one key | Node identity | go-xkms | Missing | go-xkms `tpm-composite-identity`; gtp `sdk-enroll-01` |
+| 50 | SLH-DSA signatures, sign and verify, as a suite | Genesis document and `trust-root-emergency` actions | go-xkms | Missing | go-xkms `slh-dsa-suite`; gtp `sdk-signed-envelopes` |
 
-Totals of 47: 3 exist, 3 partly (one of them partly below), 21 below (two with a missing part), 20 missing.
+Totals of 50: 3 exist, 3 partly (one of them partly below), 21 below (two with a missing part), 23 missing.
 
 ## Rules
 

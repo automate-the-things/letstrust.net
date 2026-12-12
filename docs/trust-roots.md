@@ -33,7 +33,9 @@ for `tcg-ek` does not end an image signature.
   roots of every hardware class on the genesis qualifying-hardware list (the
   TPM vendors whose endorsement chains the stack's verifiers accept; AMD's
   SEV-SNP root; Intel's TDX root; Arm's CCA root; the TrustZone device roots
-  of the registered secure-world formats; the GPU vendors' attestation roots
+  of the registered secure-world formats (a firmware TPM in TrustZone is
+  admitted as a firmware TPM, [admission.md](admission.md) §3); the GPU
+  vendors' attestation roots
   of registered GPU formats), the attestation roots of the authenticator
   models on the genesis list of qualifying authenticators (purpose
   `fido-attestation`), and the stack's image-signer root for governed node

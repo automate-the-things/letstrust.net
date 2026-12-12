@@ -29,7 +29,11 @@ consumes trusted services, makes peering agreements and may hold roles.
 The deployment keeps its own CA for its tenants and devices. The network CA
 issues it network-facing identities only (admission certificates,
 record-signing keys), with no cross-signing, so a device enrolled in Local
-mode keeps trusting what it trusted.
+mode keeps trusting what it trusted. The deployment's platform is the
+control plane for its own nodes: it relays their `enroll-01` to the network
+CA and serves their config, while the network CA alone issues their network
+identity from the node's own evidence ([admission.md](admission.md) §8). A
+certificate from the deployment's CA is refused on every node-to-node ALPN.
 
 ## 4. P2P (fully hosted cells)
 
