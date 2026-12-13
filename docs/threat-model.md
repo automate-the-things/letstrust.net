@@ -39,7 +39,10 @@
 | A hostile Verifier | Countersign a false head | Escape detection by anyone re-verifying the bundle; keep its seat after the proof |
 | A hostile index node | Omit or delay results; learn queries | Forge a result; hide a record from a client that asks a second index node |
 | A hostile gateway | Drop first contact; see enrolment codes in transit to itself; refer to its own site | Forge a referral outside its seat certificate; choose bootstrap contacts outside the checkpoint sample |
-| A CA-issuer quorum that misissues | Issue an admission certificate without an affirming appraisal | Make a peer accept it without an `admission` entry under a co-signed checkpoint; admit one uniqueness value twice (the first in log order counts) |
+| Fewer than `t` colluding CA pool members | Withhold shares and batch-root signatures; delay issuance; learn which requests the pool handles | Produce a FROST signature or a batch root; stop issuance while `t` honest members, the standbys and the other issuing groups remain; escape the duty metrics that lapse them |
+| At least `t` colluding CA pool members | Issue an admission certificate without an affirming appraisal | Make a peer accept it without its `admission` entry and batch root under a co-signed checkpoint; admit one uniqueness value twice (the first in log order counts); sign two batch roots or two rotation certificates for one slot without leaving an equivocation proof that lapses them |
+| A sybil bidding to capture the CA pool | Run many eligible nodes to raise its odds in the VRF draw | Choose the draw; exceed the per-operator, ASN, prefix, country, organization, manufacturer or trust-root caps; serve before probation and 180 days of tenure; hold a seat past the term limit |
+| A quantum attacker | Forge classical signatures (Ed448, ECDSA, FIDO2) | Forge an admission certificate, whose ML-DSA-87 batch half needs `t` member keys; forge a node identity, whose ML-DSA-87 half is required; forge the genesis anchors (ML-DSA-87 and SLH-DSA) |
 | A thief of one role key | Sign as that role until revoked | Act beyond that role's threshold; sign after the revoking checkpoint |
 | A network attacker | Flood, spoof sources, hijack routes | Impersonate a service; forge a record; make network nodes amplify toward a victim |
 | letstrust.net itself | Run sites, log nodes, Verifiers and seats; propose ballots; hold the five genesis council seats, which count as one party with it until the first council `seat` outcome ([trust-roots.md](trust-roots.md) §5) | Rewrite the log unseen **[confirm]**; change a score or outcome against the recount; add a trust root after the bootstrap phase without a vote |
@@ -70,7 +73,14 @@
 | Misuse of funds | Funds held by a payment service; network issues instructions only from final logged outcomes | [funded-features.md](funded-features.md) |
 | Hostile index node | Ask at least two index nodes of different operators; verify every returned record | [posture-search.md](posture-search.md) §3 |
 | Hostile gateway | Referral key certified by the network CA for the gateway seat; bootstrap contacts sampled from the checkpoint | [ingress.md](ingress.md) §2, [directory.md](directory.md) §6 |
-| Misissued admission certificate | Peers accept a certificate only with its `admission` entry under a co-signed checkpoint and no later suspension or revocation; first in log order counts | [admission.md](admission.md) §6 |
+| Misissued admission certificate | Threshold `t = ceil(2n/3)` of a VRF-drawn, diversity-capped pool; every member checks every request before its share or batch-root signature; peers accept a certificate only with its `admission` entry and batch root under a co-signed checkpoint and no later suspension or revocation; first in log order counts; equivocation and bad signing lapse a member | [admission.md](admission.md) §6.6, §6.7 |
+| CA pool capture | VRF selection over a co-signed checkpoint, diversity caps (trust root below `n − t`), tenure, probation, term limits, at most 10 % turnover per epoch, cartel alarms | [admission.md](admission.md) §6.1, [roles.md](roles.md) |
+| Quantum forgery of the CA | Post-quantum half required: Merkle inclusion in a batch root signed by `t` ML-DSA-87 member keys; rotation certificates carry the same quorum | [admission.md](admission.md) §6.4, §6.5 |
+| CA key theft over time | Hourly issuing keys from a fresh DKG; recovery-key refresh every 30 days (7 for standbys); reshare on every membership change; shares sealed to the TPM | [admission.md](admission.md) §6.3 |
+| DKG or rotation failure, CA outage | Four staggered issuing groups, DKG 15 minutes ahead, recovery levels 1 to 4, standby promotion, emergency DKG within 1 hour, genesis `emergency-pool` change ratified by ballot; renewal grace while degraded; admissions stop, the network does not | [admission.md](admission.md) §6.8 |
+| A broken TPM model or firmware | Quarantine scoped to a model, a firmware range or one hardware root, not only a whole root | [trust-roots.md](trust-roots.md) §5 |
+| A revoked endorsement key | The vendor's revocation list checked at every appraisal (`endorsement-revoked`) | [trust-roots.md](trust-roots.md) §5 |
+| A burst of admissions from one source | Admission alarm per trust root, manufacturer and model against a 7-day baseline; automatic pause at 10× | [trust-roots.md](trust-roots.md) §5a |
 | Role-key compromise | `role-key-change` entry signed by the holder's operator administrators, logged, effective at its checkpoint; signatures by the old key after that checkpoint are refused; the custody rule limits extraction | [roles.md](roles.md) §4 |
 | Rollback of a node's stored state | Agent state rebuilt from the directory and log at a co-signed checkpoint; spent sets and last-seen checkpoint kept in the stack's store with a monotonic counter bound to the attestation report; a Verifier refuses a store older than the staleness bound | [architecture.md](architecture.md) §4, [trust-roots.md](trust-roots.md) §7 |
 | Metadata on the public log | Votes public by design; usage summaries optional (decline earns nothing); exact versions `party` only; the list of what is public in §4 | [reputation.md](reputation.md) §9, [voting.md](voting.md) §9 |
@@ -92,5 +102,6 @@
 - Classical signatures where no post-quantum form exists yet, as
   [signed-objects.md](signed-objects.md) §8 lists them: FIDO2 assertions
   (countersigned by the account key), the TPM P-384 half of a node's
-  identity (always paired with ML-DSA-87), blind storage tokens, and hardware evidence
-  chains **[confirm]**.
+  identity (always paired with ML-DSA-87), the FROST-Ed448 half of an
+  admission certificate (always paired with the ML-DSA-87 batch half), blind
+  storage tokens, and hardware evidence chains **[confirm]**.

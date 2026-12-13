@@ -61,10 +61,36 @@ Verifier whose operator is in a different related group from the node's.
 Appraisals at admission and on each refresh are assigned by the checkpoint
 among such Verifiers, as probes are ([reputation.md](reputation.md) §4).
 
+Assignment diversity: the Verifiers are a pool with the diversity caps of
+[roles.md](roles.md) §7, and each assignment applies them again per node.
+
+- For each appraisal the checkpoint ranks the admitted Verifiers by VRF over
+  the checkpoint root and the node. The first in rank that meets every rule
+  below takes it; a Verifier that does not answer within its window passes
+  it to the next.
+- The Verifier's operator is in neither the node's related group nor its
+  organization (DNS proof), and the Verifier is in neither the node's ASN nor
+  its /24 or /48.
+- Over 30 days, no one Verifier operator holds more than a third of one
+  node's appraisals, and the node's appraisals span at least 2 ASNs and 2
+  countries once the pool has them **[confirm]**.
+- Over each epoch, no Verifier operator, ASN or country holds more of all
+  assigned appraisals than its pool cap ([roles.md](roles.md) §7); the
+  ranking skips a Verifier at its share.
+- Listing countersignatures (§4) are assigned by the same rule over the
+  listing's operator.
+- Anyone recomputes an assignment from the checkpoint; a capability record
+  from a Verifier that was not assigned does not count
+  (`verifier-not-assigned`).
+- An operator may ask for a second appraisal by the next Verifier in rank.
+  Two results that disagree are both logged, and the disagreement may open
+  a dispute ([disputes.md](disputes.md)).
+
 ## 4. Verifier admission
 
-- Anyone may run a Verifier. The network's admitted Verifiers are a seat
-  role ([roles.md](roles.md)); admission and removal are logged entries.
+- Anyone may run a Verifier. The network's admitted Verifiers are a pool
+  role sized by percentage and drawn by VRF ([roles.md](roles.md) §5, §6);
+  draws, lapses and removals are logged entries.
 - A manifest head is published as a listing only with a countersignature from
   an admitted Verifier whose operator differs from the listing's operator,
   and with its transparency-log receipt.

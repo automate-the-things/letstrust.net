@@ -1,6 +1,6 @@
 # letstrust.net — Ingress
 
-> **Status: NORMATIVE** · Scope: rows `anycast-ingress`, `site-referral`; the generic origination row it consumes is go-trusted-platform `anycast-origination` ([contract.md](contract.md) #31)
+> **Status: NORMATIVE** · Scope: rows `anycast-ingress`, `site-referral`, `gateway-pool`, `node-relay`; the generic origination row it consumes is go-trusted-platform `anycast-origination` ([contract.md](contract.md) #31)
 > Conflicts with this document are defects. Fix them here first.
 > This repository never writes the network's AS number, its prefixes, site names or addresses; it describes them.
 
@@ -53,10 +53,12 @@ starts again.
 The platform's generic origination in `gatewayd` announces a configured
 prefix only while three things hold: the site's health checks pass, the
 gateway's own attestation verdict affirms, and a valid `announce-permit` is
-held. The network issues permits to gateway seat holders. An
-`announce-permit` is signed by the publisher threshold ([roles.md](roles.md))
-over the gateway's current `seat` outcome in the fold at a co-signed
-checkpoint, and names the gateway node and that checkpoint. Its expiry is a
+held. The network issues permits to active members of the gateway pool
+(§7). An `announce-permit` is signed by the publisher threshold
+([roles.md](roles.md) §5) over the gateway's membership in the current
+`pool-roster` ([roles.md](roles.md) §6) in the fold at a co-signed
+checkpoint, and names the gateway node, that checkpoint and the gateway's
+steering weight (§7). Its expiry is a
 governed parameter (first value one hour); a gateway whose seat holds renews
 it on request. `gatewayd` verifies a permit against the publisher set at the
 named checkpoint, so a removed seat gets no new permit and its last one
@@ -81,6 +83,11 @@ expires within the permit lifetime.
   part of `network-operations`.
 - A hijacker can drop traffic but not impersonate a service: every service
   authenticates with a network CA certificate.
+- **Monitoring.** Each site watches public route collectors for the network's
+  prefixes. An origin other than an announcing site, or a more-specific
+  prefix, raises an alarm on the network status within minutes
+  **[confirm: collector coverage and delay]**; clients then fall back to the
+  signed site list (§5).
 
 ## 5. Bootstrap
 
@@ -100,3 +107,96 @@ A node without a public address may receive an address from the IPv6 node
 range tunnelled from a site. The tunnel protocol, packet size and per-site
 capacity are set in the `network-offering` row before stage 1. A node with no
 IPv6 path is not a cell host.
+
+A node that has neither a public address nor a tunnel is reached by relay
+([architecture.md](architecture.md) §8e):
+
+- It holds reservations with up to 3 relay nodes in different ASNs and
+  names them in its `node-record` ([directory.md](directory.md) §2).
+- A peer reaches it by opening a QUIC session through a named relay. The
+  session is end to end between the two nodes, both authenticated by
+  admission certificates; the relay forwards ciphertext and sees only the
+  two endpoints and the volume.
+- The pair then tries a direct path by simultaneous open and moves the
+  session to it when it works **[confirm: QUIC connection migration and
+  hole-punching support in the library in use]**.
+- A relay serves at most a governed number of reservations and bytes per
+  reservation per hour; reservations are refused with `quota-exceeded` past
+  either. Relaying never needs a seat: a relay is a node holding the
+  Network host rule role ([roles.md](roles.md) §1).
+- A relayed node holds no seat whose duty needs inbound first contact
+  (gateway) and is not a cell host.
+
+## 7. Gateway pool
+
+The gateways are a seat pool sized by percentage per region, with the pool
+values, caps and failover of [roles.md](roles.md) §5, §7, §8 and §10. The
+pool grows with the network.
+
+- **Eligibility.** At least 60 days admitted, the gateway uptime minimum,
+  reachable from the probes of at least 3 regions, and able to originate the
+  anycast prefix under §3 and §4 (from stage 3; until then only
+  letstrust.net's sites announce, §1).
+- **Diversity.** The caps of [roles.md](roles.md) §7 and the extra gateway
+  caps of [roles.md](roles.md) §10.
+- **Client steering.** A client that has the signed site list or a cached
+  gateway set picks first contact by VRF over its own identity (or a random
+  value, when it has none) and the hour, among gateways of at least 3
+  regions, with at most 2 gateways of one ASN in its set. Anycast covers
+  clients with no set.
+- **Traffic share.** Each `announce-permit` carries a steering weight. The
+  publishers set it from the probes so that no gateway operator carries more
+  than 15 % of a region's first-contact traffic; an operator over the share
+  gets a lower weight at its next permit, and sites lengthen the AS path of
+  an overweight announcement **[confirm: AS-path prepending as a steering
+  tool]**.
+
+## 8. Forwarding probes
+
+The probes of [reputation.md](reputation.md) §4 also test the gateway's
+forwarding, not only its liveness.
+
+- Each epoch the checkpoint assigns `k` probers from other related groups,
+  regions and ASNs to each gateway. Each prober sends canary first-contact
+  requests through anycast and through the gateway's unicast address, at
+  times the gateway cannot predict, indistinguishable from client requests.
+- A canary checks that the gateway answers, refers to a healthy site that is
+  neither delisted nor suspended (§2), returns a referral that verifies, and
+  forwards within the latency target.
+
+| Signal (median of the `k` probers) | Flag at (first value) **[confirm]** |
+|---|---|
+| Dropped or unanswered canaries | More than 10 % in one epoch |
+| Wrong or unverifiable referrals | Any, confirmed by 2 probers |
+| Latency variance | More than 500 ms |
+| Referral skew: one site over its share without cause | Entropy of referred sites below 0.5 |
+
+- A flagged gateway gets a lower steering weight at once and lapses after
+  the duty count of [roles.md](roles.md) §11. A wrong referral confirmed by
+  2 probers is a proven fault: the gateway lapses at the next checkpoint,
+  with the penalties of [reputation.md](reputation.md) §8.
+- A gateway that lapses twice in 90 days is barred from the gateway pool for
+  30 days.
+- More than 100 new gateway candidacies in one hour raise the promotion
+  anomaly alarm ([roles.md](roles.md) §11).
+
+## 9. Drain, withdrawal and failover
+
+- **Planned exit.** A gateway leaving the pool (term end, lapse, its
+  operator's choice) drains: it stops accepting new first contact, gives
+  existing exchanges 60 seconds to finish, then withdraws.
+- **Withdrawal notice.** Before it withdraws it signs a `withdrawal-notice`:
+  the gateway, the reason, the time of withdrawal, and 5 alternate gateways
+  from at least 3 regions drawn from the current roster. Clients and sites
+  verify the notice against the roster and use the alternates. It travels by
+  broadcast ([architecture.md](architecture.md) §8e).
+- **Grace.** A gateway lapsed for a duty (not for a proven fault) keeps its
+  permit for 1 hour of grace to drain; a gateway lapsed for a proven fault
+  loses its permit at once and its referral key stops verifying when its
+  certificate expires (§2).
+- **Failover.** A gateway that stops answering is withdrawn by its routing
+  owner (§3); anycast moves its clients to the next site. The next standby
+  is promoted by [roles.md](roles.md) §8; a region below its floor borrows
+  from the adjacent region ([roles.md](roles.md) §10).
+- **Clients.** A client whose gateway fails retries anycast, then the
+  alternates it holds, then the signed site list (§5).

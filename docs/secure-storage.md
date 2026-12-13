@@ -1,6 +1,6 @@
 # letstrust.net — Secure storage
 
-> **Status: NORMATIVE** · Scope: rows `secure-storage-operation`, `dispersal-placement`, `anonymous-storage-capabilities`, `oblivious-relay`, `block-leases`, `secure-storage-proofs`, `secure-storage-repair`, `manifest-backup`, `secure-storage-metering`
+> **Status: NORMATIVE** · Scope: rows `secure-storage-operation`, `dispersal-placement`, `anonymous-storage-capabilities`, `oblivious-relay`, `block-leases`, `secure-storage-proofs`, `secure-storage-repair`, `manifest-backup`, `secure-storage-metering`, `storage-profiles`, `fragment-rotation`, `storage-scrub`
 > Conflicts with this document are defects. Fix them here first.
 > A member stores an object so that it is split into blocks, encrypted, dispersed with decoys across independent providers, and recoverable only with a manifest the member alone holds. No single participant, nor any coalition that stays within the placement limits, holds enough to reconstruct it, even holding a key. This page states each property and exactly what it rests on.
 
@@ -12,17 +12,21 @@
 |---|---|---|
 | Confidentiality | The object is encrypted with an authenticated cipher under an object key that only the manifest key unwraps | The cipher; the manifest key staying in the owner's hardware |
 | Threshold | The ciphertext passes through an all-or-nothing transform and is erasure-coded into `n` fragments, any `k` of which recover it; fewer than `k` fragments reveal nothing about the object **even to someone holding the object key** | The all-or-nothing transform (computational: the hash and cipher it uses) and the placement limits (§4) keeping every party below `k` |
-| No single holder | Placement, run by the owner's agent (§4), puts at most `t < k` distinct fragments of an object on any provider, related group, site or jurisdiction, and at most `n − k` on nodes whose admission chain ends at any one trust root, at write and at every repair | Related-group detection ([admission.md](admission.md) §2), the honesty of declared site and jurisdiction, cross-checked by probes, and the owner's agent applying §4 |
+| No single holder | Placement, run by the owner's agent (§4), puts at most `t < k` distinct fragments of an object on any provider, related group, site or jurisdiction, and at most `n − k` on any one region, ASN or trust root, at write, at every repair and at every rotation (§7a) | Related-group detection ([admission.md](admission.md) §2), the honesty of declared site, region, ASN and jurisdiction, cross-checked by probes, and the owner's agent applying §4 |
 | Unlinkable blocks | Every block is re-encrypted under one of `X` block keys chosen at random, has a random identifier, and is indistinguishable from a decoy | The block cipher; random identifiers |
 | Untraceable to the owner (as far as §6 states) | Writes and reads are authorised by anonymous tokens and travel through an oblivious relay | The token scheme's unlinkability; relays of other related groups; §6 lists what is not hidden |
 | Integrity | Blocks have random identifiers; each block's ciphertext digest and sub-chunk Merkle root are in its lease and listed in the manifest; blocks are authenticated per block | The hash and the AEAD |
-| Availability | `n − k` fragment losses are tolerated, each fragment has `r` replicas, probes prove per-block retrievability, the owner's agent repairs | Enough independent providers; probes; the owner's agent (or the repair service it names) coming online in time; §7 |
+| Availability | `n − k` fragment losses are tolerated, and so is the loss of any one region or ASN; each fragment has `r` replicas; probes prove per-block retrievability; providers scrub; the owner's agent repairs within the repair deadline | Enough independent providers; probes; the owner's agent (or the repair service it names) acting within the deadline; §7, §7b |
 | Deletion | Expiring leases, signed erasure claims and crypto-shredding of the manifest key | Providers' compliance for erasure; the cryptography for shredding |
 
 ## 2. The operation
 
 Write (`lt secure put`):
 
+0. Resolve the object's storage profile (§3a) from its tag; the profile
+   gives `k`, `n`, `r`, the decoy ratio, the region spread, rotation,
+   retention and manifest backup. An unknown tag is refused
+   (`profile-unknown`).
 1. Generate an object key; encrypt the object (AEAD, suite from the governed
    list, hybrid by policy for any key wrapping).
 2. Pad to a size class so lengths leak only the class.
@@ -70,32 +74,104 @@ sequenceDiagram
 
 ## 3. Choosing the threshold scheme
 
-| Scheme | Fewer than `k` placements reveal | With the key and fewer than `k` placements | Storage overhead (`k = 6`, `n = 10`) |
+| Scheme | Fewer than `k` placements reveal | With the key and fewer than `k` placements | Storage overhead (profile `standard`: `k = 6`, `n = 10`) |
 |---|---|---|---|
 | **AONT-RS**: all-or-nothing transform, then erasure code | Nothing (computationally) | Nothing: the transform's internal key is recoverable only from a complete package | `n/k` = 1.67, plus one block per object |
 | Secret-share the key, erasure-code the ciphertext (computational secret sharing) | Nothing without `k` key shares | Plaintext of the fragments held, for a systematic code: fails "even with the key" | 1.67 plus key shares |
 | Secret-share the data itself (information-theoretic) | Nothing, unconditionally | Nothing | `n` = 10 |
 | Key-share partitioning (the retired design: `K` partitions, one key each) | A whole partition's plaintext once its key falls | One partition's plaintext | 1.0 |
 
-**Recommended: AONT-RS** with defaults `k = 6`, `n = 10`, `r = 1` replica per
-fragment and a decoy ratio of 0.25. Raw storage per logical byte:
+**Recommended: AONT-RS.** Every dispersed object uses it; the parameters
+come from the object's storage profile (§3a). The default profile is
+`standard`: `k = 6`, `n = 10`, `r = 1` replica per fragment and a decoy
+ratio of 0.25. Raw storage per logical byte:
 
 ```
 raw = (n / k) × r × (1 + decoy_ratio) = 1.67 × 1 × 1.25 = 2.08
 ```
 
-With `r = 2` it is 4.17. The member chooses `r` (the owner's "number of
-replicas of a block"); `n − k` already tolerates four lost fragments, so
-`r = 1` is the durable default and `r = 2` makes repair a pure copy (§7).
+With `r = 2` (profile `critical`) it is 4.17. `n − k` already tolerates four
+lost fragments, so `r = 1` is the durable default and `r = 2` makes repair a
+pure copy (§7).
+
+## 3a. Storage profiles
+
+A **storage profile** is a named set of storage parameters. An object is
+stored under a profile by its tag; nobody sets `k`, `n` or `r` per write
+unless the profile allows an override. The owner's agent applies the
+profile at write, repair, rotation and migration.
+
+### Named profiles (first values)
+
+| Profile | For | Scheme | `k` | `n` | `r` | Decoy ratio | Raw per logical byte | Region spread | Rotation (§7a) | Availability target | Manifest backup (§8) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `replicated` | Public content, and data its consumer already encrypted; **not** secure storage, with no threshold property | Whole-object replicas | — | — | 3 | 0 | 3.00 | At most 2 replicas per region, so at least 2 regions | Off | None | Not applicable |
+| `standard` (default) | Most private data | AONT-RS | 6 | 10 | 1 | 0.25 | 2.08 | At most 4 fragments (`n − k`) per region, so at least 3 regions | Off | None | Any |
+| `archive` | Large, cold objects | AONT-RS | 10 | 14 | 1 | 0.10 | 1.54 | At most 4 per region, so at least 4 regions | Off | None | Any |
+| `sensitive` | High-value or regulated data | AONT-RS | 7 | 12 | 1 | 0.50 | 2.57 | At most 5 per region, so at least 3 regions | On | None | Hardware-bound or split among peers only **[confirm]** |
+| `critical` | Data that must stay readable | AONT-RS | 6 | 10 | 2 | 0.25 | 4.17 | At most 4 per region, so at least 3 regions | Off | 99.9 % of reads per epoch within the profile's latency target **[confirm]** | Any; a named repair service (§7) is required |
+
+`archive` is the 10 data + 4 parity code that
+[resource-offering.md](resource-offering.md) §3 and
+[contribution-rule.md](contribution-rule.md) §2 cite. `standard` is the
+default wherever a page names a default dispersal. A profile's region spread
+is never weaker than §4. The named profiles are governed parameters, changed
+by `rule-change`.
+
+### Owner profiles
+
+- **Fields.** Name; scheme; `k`, `n`, `r`; decoy ratio and read decoy share
+  (§5); minimum regions; rotation share and period (§7a); retention policy
+  and renewal grace (§9); manifest backup methods (§8); the named repair
+  service, if any (§7); an availability and latency target, if any; which
+  fields a write may override.
+- **Held and logged.** An owner profile is a signed object the owner holds,
+  logged by digest like a requirement profile
+  ([posture-search.md](posture-search.md) §4). The network learns that a
+  profile exists, never which objects use it.
+- **Bounds.** A profile is refused (`profile-invalid`) if `t ≥ k`, if
+  `n − k < 2`, or if its region spread is weaker than §4.
+- **Default.** A write with no tag uses the owner's default profile, which is
+  `standard` until the owner names another.
+- **Availability target.** With a target set, the owner's agent (or the named
+  repair service) reads the probe results of the object's providers each
+  epoch. When the measured availability or latency misses the target for a
+  governed number of epochs (first value 2), it adds replicas or moves
+  fragments to providers that meet it, within §4.
+
+### Changing a profile
+
+| Change | Takes effect |
+|---|---|
+| Strengthening (higher `k` or `n − k`, higher `r` or decoy ratio, more regions, rotation on, longer retention) | At once |
+| Weakening (any change the other way, or a weaker manifest backup) | After the weakening delay (first value 24 hours) from a change signed by an administrator of the account; any administrator may cancel it within the delay |
+| A change of tag on an object | As above, by the direction of the change |
+
+The owner's agent migrates objects to the profile in force within the
+migration window (first value 7 days). A change of `r`, decoys or region
+spread moves or copies blocks; a change of `k` or `n` re-encodes the object
+in the owner's agent and replaces its leases. Retention under object lock is
+never shortened by a profile change.
+
+### Copies and consistency by stored class
+
+| Stored class | Copies | Consistency |
+|---|---|---|
+| Data blocks and decoys | By profile: `n` fragments, `r` copies of each | Immutable: any copy whose digest matches the lease is correct |
+| Public content (`replicated`) | 3, raised by popularity ([resource-offering.md](resource-offering.md) §8) | Immutable, content-addressed |
+| Leases | One at its provider; lease-batch digests in the log | One writer, the object capability; the highest sequence wins; the log orders batches |
+| Manifest, network backup | A secure-storage object under `standard` or stronger | One writer, the owner's agent; each version carries a sequence signed by the capability, and a reader takes the highest sequence it can recover |
+| Repair record | At the named repair service | One writer, the owner's agent; the highest sequence wins |
+| Owner profiles | The owner; digest in the log | Log order |
 
 ## 4. Placement constraints
 
 ```mermaid
 flowchart LR
-  F[n fragments of one object] --> C{owner's agent: for every provider, related group, site, jurisdiction, trust root: distinct fragments within the limit?}
+  F[n fragments of one object] --> C{owner's agent: for every provider, related group, site, jurisdiction, region, ASN, trust root: distinct fragments within the limit?}
   C -->|yes| Place[place blocks and replicas]
   C -->|no| Next[choose another candidate]
-  Place --> Re[re-checked at every repair and migration]
+  Place --> Re[re-checked at every repair, rotation and migration]
   Re --> C
 ```
 
@@ -106,12 +182,18 @@ flowchart LR
   root, so one trust-root quarantine cannot take out more fragments than the
   code tolerates. Replicas of a fragment count as that fragment wherever they
   sit.
+- **Region and ASN spread.** At most `n − k` distinct fragments of an object
+  per region and per ASN, so the loss of one region, or of one network
+  provider, takes no more fragments than the code tolerates. An object
+  therefore spans at least `ceil(n / (n − k))` regions (3 for `standard`, 4
+  for `archive`); a profile may require more. Region and ASN are the labels
+  of the provider's records, cross-checked by probes like site.
 - Only offers with `accepts_secure_storage` set
   ([resource-offering.md](resource-offering.md) §2) are candidates.
 - Decoys follow the same rules, so where decoys sit says nothing.
 - If the network cannot satisfy the constraints, the write is refused
   (`placement-unsatisfiable`); it is never weakened silently. The member may
-  choose smaller `n` (never `t ≥ k`).
+  choose another profile (never `t ≥ k`).
 - **Where placement runs.** Placement, the per-object limits and repair run
   in the owner's agent, or in a confidential trusted service the owner names
   (§7), from directory records. The network sees only individual leases;
@@ -205,7 +287,17 @@ What remains linkable, stated plainly:
   hand a sealed repair record (`repair-record`: the block-to-fragment map and the locators, no
   keys) to a confidential trusted service it names, which does the copies and
   the §4 re-checks. With the owner's agent alone, durability depends on the
-  agent coming online before more than `n − k` fragments are lost.
+  agent coming online before more than `n − k` fragments are lost; profile
+  `critical` therefore requires a named repair service.
+- **Repair check and deadline.** At each repair check (first value every 4
+  hours) the owner's agent, or the named repair service, reads the log since
+  its last check for events naming its providers: `probe-batch` failures,
+  `block-corrupt` notices (§7b), suspensions, revocations, drains and
+  `node-migration` entries. A lost or failed block is repaired within the
+  repair deadline (first value 24 hours) from the first logged event that
+  shows it. When an object is down to `k + 1` readable fragments, repair is
+  immediate. Past the deadline the owner's agent alerts the owner's
+  administrators, and a named repair service, if any, takes the repair over.
 - **Repair.** When a provider fails proofs or leaves: with `r ≥ 2`, the
   owner's agent (or the named repair service) uses the object capability to
   copy a surviving replica of the same fragment to a new provider that keeps
@@ -216,6 +308,57 @@ What remains linkable, stated plainly:
   fragments elsewhere. Repairs re-encrypt nothing and change the manifest's
   locators, which only the owner's agent (and the repair record it seals)
   holds.
+
+## 7a. Fragment rotation
+
+Fragments that stay on the same providers for a lease's whole life let a
+patient adversary that acquires providers over time collect them, and make
+placement predictable once observed. Rotation bounds both.
+
+- **What moves.** Each rotation period (first value 30 epochs) the owner's
+  agent moves a share of each object's fragments (first value 20 %, at least
+  one fragment) to new providers. The fragments and destinations are drawn
+  with a function of the period's first co-signed checkpoint root and a
+  per-object secret in the manifest, so no provider can predict which
+  fragments leave or where they go, and the owner can show the draw was not
+  chosen.
+- **How.** A moved block is fetched, re-encrypted under another block key of
+  the object, given a new random identifier and stored under a new lease
+  through the relay, so the old and new providers cannot link the two
+  copies. The old lease is then deleted, with its erasure claim (§9). The
+  destinations satisfy §4 against the object's other fragments.
+- **When.** On in profile `sensitive`; an owner profile may turn it on. A
+  fragment moves at most once per period, and rotation never runs while the
+  object is below `n` readable fragments (repair first).
+- **Cost.** Moved bytes are written with tokens like any write and count in
+  `allocated` ([contribution-rule.md](contribution-rule.md) §1).
+
+## 7b. Scrubs and recovery
+
+| Who | Checks | Cadence (first values) |
+|---|---|---|
+| Provider | Every block it holds against its lease digest and sub-chunk Merkle root | A full pass every 7 epochs, and every block on each read |
+| Owner's agent | A sample of its objects' blocks, read and decoded; every stored copy of its manifests | A governed sample at each repair check; manifests every 7 epochs |
+| Probers | Per-block retrievability (§7) | Each epoch |
+
+A provider whose scrub finds a corrupt block logs a `block-corrupt` notice
+naming the lease digest and erases the block. The notice counts as a failed
+proof for capacity ([resource-offering.md](resource-offering.md) §4) but
+carries a smaller reputation effect than a failure probes find, so reporting
+corruption early pays.
+
+Recovery, in order:
+
+1. **Copy.** With `r ≥ 2`, copy a surviving replica of the fragment to a new
+   provider (§7).
+2. **Regenerate.** Rebuild the fragment from `k` others in the owner's agent
+   or the named confidential repair service, and store it under §4.
+3. **Restore the manifest.** If the manifest is lost or fails its check,
+   restore it from a backup (§8), then go back to step 1.
+4. **Report the loss.** If fewer than `k` fragments survive, the object
+   cannot be recovered from the network. The owner's agent tells the owner,
+   names the object and the leases whose failed proofs caused it, and the
+   owner restores from its own copy, if it kept one.
 
 ## 8. The manifest
 
@@ -233,7 +376,10 @@ clear. Backups the owner chooses (any combination):
 
 - The object's retention policy (the stack's lifecycle and retention rules:
   by age, by prefix, archive or delete, object lock for a minimum retention)
-  is in the manifest and drives the lease terms.
+  comes from its storage profile (§3a), may be narrowed per object where the
+  profile allows, is in the manifest and drives the lease terms. The named
+  profiles set no expiry by default (leases renewed until deletion); an
+  owner profile sets the rest.
 - **Retention.** Leases run for the retention period and are renewed by the
   owner's agent with the object capability; a lease under minimum retention
   cannot be shortened or deleted early by anyone, the owner included. Leases
@@ -276,4 +422,4 @@ owner, not the content) and the provider's liability are the terms' subject.
 | go-qrdb | Its storage API exposes the dispersed store as a backend option |
 | go-quicbaas | The tenant-facing secure storage service: verbs, policy, IAM, manifest export |
 | go-trusted-platform | SDK re-export of the service, the dispersal engine, the manifest format, retrievability-proof verification and the dispersal key provider; console and CLI |
-| letstrust.net | The §4 placement rules and the directory records they read, the token issuance policy against the contribution rule, the oblivious relay, leases, per-block proofs, metering, and the member's operation, in which the owner's agent places and repairs (§4, §7); all through the platform SDK, with no transform, erasure code or block cipher of its own |
+| letstrust.net | The §4 placement rules and the directory records they read, the token issuance policy against the contribution rule, the oblivious relay, leases, per-block proofs, metering, the named storage profiles (§3a), and the member's operation, in which the owner's agent places, repairs, rotates and scrubs (§4, §7, §7a, §7b); all through the platform SDK, with no transform, erasure code or block cipher of its own |

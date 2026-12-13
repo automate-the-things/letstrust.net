@@ -92,8 +92,15 @@ sequenceDiagram
   holding the newest token writes. The primary holds a write lease renewed
   against the log; a side that cannot reach the log stops writing when its
   lease runs out (fail closed). The governed failover time must exceed the
-  lease plus the governed clock-skew bound; an agreement that breaks this is
+  lease plus the governed clock-skew bound (the node clock rule of
+  [architecture.md](architecture.md) §8c.1); an agreement that breaks this is
   refused.
+- **Network partition.** A `failover-decision` is a log entry, so it is made
+  only on the majority side of a network partition
+  ([architecture.md](architecture.md) §8b). Probe failures toward a primary
+  in a region under an open `partition` entry do not count toward the health
+  quorum, so a partition alone never fails a primary over to a side that
+  cannot reach it.
 - **Failback** is a planned failover in the other direction. On return, the
   old primary's writes past the last shipped position are preserved as a
   sealed, owner-only export and never replayed automatically. The old primary

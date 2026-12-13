@@ -96,8 +96,9 @@ and releases its pledges.
    repository is outside the log. An acceptance below the maintainer
    threshold or without a merge commit identifier is refused. To refuse a
    delivery, the threshold signs a `delivery-refusal` with a reason.
-3. An `acceptance-objection` ballot opens automatically for funders
-   (pledge-weighted, 7 days): if more than half of the total pledged weight
+3. The delivery's acceptance window opens: an `acceptance-objection` ballot
+   opens automatically for funders (pledge-weighted, 7 days), and nothing is
+   final or paid while it runs. If more than half of the total pledged weight
    objects, the acceptance is blocked and a dispute opens automatically (§7).
 4. An unblocked acceptance is final. The developer's score gains the
    delivery; once payments exist, the payout instruction is issued (§9).
@@ -117,7 +118,10 @@ overturn the current state, so a tie leaves the state as it was
 objection it is blocked. If the dispute fails, the state stays as it was,
 and a block that stands is "decided for the funders" in §10. The outcome is
 final and logged; it moves developer and maintainer reputation and, once
-payments exist, decides the payout or refund.
+payments exist, decides the payout or refund. Evidence, conflict exclusion
+and the penalty for disputes filed in bad faith follow
+[disputes.md](disputes.md); the two-house ballot above is how this page's
+disputes are decided.
 
 ## 8. Payments
 

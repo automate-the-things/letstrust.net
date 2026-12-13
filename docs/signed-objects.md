@@ -9,10 +9,11 @@
 ## 1. Network identity
 
 - The genesis document holds the network name; the genesis key set with its
-  size and threshold; the genesis CA-issuer seat keys (ML-DSA-87) and the issuance
-  quorum ([admission.md](admission.md) §6); the first holders of
-  every seat (log node, co-signer with the co-signer threshold, CA issuer,
-  Verifier, gateway, token issuer, and the five security council seats held by
+  size and threshold; the bootstrap CA pool, its member nodes, their member
+  keys (ML-DSA-87) and the pool threshold `t` ([admission.md](admission.md)
+  §6.1), whose first DKG and rotation certificates are the first
+  `ca-ceremony` entries; the first holders of every seat (log node,
+  co-signer with the co-signer threshold, Verifier, gateway, token issuer, and the five security council seats held by
   letstrust.net's named custodians, [trust-roots.md](trust-roots.md) §5); the
   seeded trust-root set ([trust-roots.md](trust-roots.md) §2); the first
   governed lists; and the first value of every governed parameter (§8). Its
@@ -115,7 +116,7 @@ is after it.
 | `account-recovered` | The account's recovery-share quorum | Log | [admission.md](admission.md) §1 |
 | `affiliation-declared` | An administrator of each account joined | Log | [admission.md](admission.md) §2 |
 | `affiliation-merged` | Each publisher, from a related-group rule or a `dispute-outcome`; counts at the publisher threshold | Log | [admission.md](admission.md) §2, [reputation.md](reputation.md) §6 |
-| `admission-request` | Operator administrator | Sent to the CA; digest logged | [admission.md](admission.md) |
+| `admission-request` | Operator administrator | Sent to the CA pool; digest logged | [admission.md](admission.md) |
 | `node-record` | Node | Directory | [directory.md](directory.md) |
 | `service-record`, `resource-record` | Owner (operator or tenant) | Directory | [directory.md](directory.md) |
 | `capability-record` | Verifier | Directory; digest logged | [claims.md](claims.md) §3 |
@@ -137,7 +138,10 @@ is after it.
 | `vote` | Voter | Log | [voting.md](voting.md) §5 |
 | `tally` | Anyone; the outcome counts only as the `outcome` entry | Log | [voting.md](voting.md) §6 |
 | `outcome` | Each publisher; counts at the publisher threshold, after the tally | Log | [voting.md](voting.md) §6 |
-| `quarantine` | Security council threshold | Log | [trust-roots.md](trust-roots.md) §5 |
+| `quarantine` | Security council threshold; names its scope (a trust root, a TPM model, a firmware range of a model, or one hardware root) and its effect (`suspend` or `restrict`) | Log | [trust-roots.md](trust-roots.md) §5 |
+| `admission-alarm` | Each publisher; counts at the publisher threshold; names the scope, the ratio to the 7-day baseline and the alarm level | Log; shown on the network status | [trust-roots.md](trust-roots.md) §5a |
+| `ca-rotation-certificate` | The outgoing group key (FROST-Ed448), or the recovery key after an emergency DKG, **and** the ML-DSA-87 member keys of at least `t` pool members | Log, as a `rotate` entry; cached by digest | [admission.md](admission.md) §6.4 |
+| `ca-batch-root` | The ML-DSA-87 member keys of at least `t` pool members; carries pool, batch number, checkpoint, leaf count, Merkle root and each member's count of FROST shares given | Log; cached by digest | [admission.md](admission.md) §6.5 |
 | `delist` | Outcome of a delisting ballot, or a rule | Log | [reputation.md](reputation.md) §8 |
 | `project-registration` | Maintainer set | Log | [funded-features.md](funded-features.md) §2 |
 | `feature-proposal`, `pledge`, `work-claim`, `delivery`, `acceptance`, `payout-reference`, `refund-reference` | As [funded-features.md](funded-features.md) states | Log | [funded-features.md](funded-features.md) |
@@ -175,14 +179,16 @@ refuses an unknown kind or major.
 | `affiliation-declared`, `affiliation-merged` | The accounts joined, reason class | [admission.md](admission.md) §2 |
 | `admission`, `admission-revoked`, `admission-suspended` | Admission certificate digest, operator, hardware-root uniqueness value, attested attributes | [admission.md](admission.md) |
 | `admission-reinstated` | Admission certificate digest, verdict digest, trust root | [admission.md](admission.md) §3 |
-| `ca-ceremony` | Kind (`seat-key`, `seat-rotate` or `seat-retire`), seat, key digest | [admission.md](admission.md) §6 |
+| `ca-ceremony` | Kind (`member-key`, `member-retire`, `dkg`, `rotate`, `refresh`, `reshare`, `emergency-dkg` or `emergency-pool`), pool, and the body and signers [admission.md](admission.md) §6.7 states; a `rotate` entry carries the `ca-rotation-certificate` | [admission.md](admission.md) §6 |
+| `ca-batch-root` | As §5 | [admission.md](admission.md) §6.5 |
 | `capability-digest` | Capability record digest | [claims.md](claims.md) |
 | `record-published` | Kind, owner, name, sequence, record digest; appended by the publisher when it puts an `offer-record`, `service-record`, `resource-record`, `attestation-manifest` or `plugin-listing` | [posture-search.md](posture-search.md) §1 |
 | `verifier-admitted`, `verifier-removed` | Verifier identity and operator | [roles.md](roles.md) |
 | `role-key-change` | Seat, old and new key digests, signer | [roles.md](roles.md) §4 |
 | `log-fork` | As §5 | [architecture.md](architecture.md) §8a |
 | `ballot`, `sponsorship`, `vote`, `outcome` | As §5 | [voting.md](voting.md) |
-| `quarantine`, `quarantine-lapsed` | Trust-root digest, reason class | [trust-roots.md](trust-roots.md) |
+| `quarantine`, `quarantine-lapsed` | Trust-root digest, scope (root, model, firmware range or hardware root), effect, reason class | [trust-roots.md](trust-roots.md) §5 |
+| `admission-alarm`, `admission-paused`, `admission-pause-lapsed` | Scope, ratio to baseline, level; a pause names its end | [trust-roots.md](trust-roots.md) §5a |
 | `probe-batch`, `usage-summary`, `score-snapshot`, `dispute-outcome` | As §5 | [reputation.md](reputation.md) |
 | `delist`, `delist-lifted` | Subject, reason class, term | [reputation.md](reputation.md) §8 |
 | `project-registration`, `feature-proposal`, `pledge`, `work-claim`, `delivery`, `acceptance`, `payout-reference`, `refund-reference`, `out-of-scope`, `claim-release`, `delivery-refusal`, `payout-instruction` | As §5 | [funded-features.md](funded-features.md) |
@@ -229,7 +235,9 @@ and affiliation entries at a checkpoint.
 - Classical exceptions, each listed here and in
   [threat-model.md](threat-model.md) §4: FIDO2 assertions (countersigned by
   the account key), the TPM P-384 half of a node's identity, always paired
-  with its ML-DSA-87 half ([admission.md](admission.md) §9), blind storage
+  with its ML-DSA-87 half ([admission.md](admission.md) §9), the
+  FROST-Ed448 half of an admission certificate, always paired with its
+  ML-DSA-87 batch half ([admission.md](admission.md) §6.5), blind storage
   tokens, and hardware evidence chains **[confirm]**.
 - Anchors: the genesis document and `trust-root-emergency` actions are
   signed with ML-DSA-87 and SLH-DSA, both required

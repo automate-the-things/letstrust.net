@@ -10,7 +10,8 @@
 
 | Record | Holds |
 |---|---|
-| `offer-record` with its capability record | A node's offered resource classes, proven capacity, computing class, key custody, site and jurisdiction ([resource-offering.md](resource-offering.md) §2) |
+| `offer-record` with its capability record | A node's offered resource classes, proven capacity, computing class, key custody, site, region, ASN and jurisdiction, and its terms reference, client eligibility and service-level terms ([resource-offering.md](resource-offering.md) §2, §6a–§6c) |
+| Probe results and `sla-breach` entries | Delivered quality per node and service (availability, latency, throughput, capacity proofs) and each offer's breach record, from the logged `probe-batch` roots ([reputation.md](reputation.md) §4) |
 | `service-record` with its manifest head | A trusted service and every manifest claim at the asker's disclosure level ([trusted-services.md](trusted-services.md)) |
 | `plugin-listing` | A plugin package from a verified publisher (§6) |
 | Peering state | Whether a provider accepts peering, and the drill state of agreements the asker is party to |
@@ -40,6 +41,11 @@ constraint, a peering placement profile and a call policy. Paths cover:
 | Reputation | `operator.score >= 0.8` | `verified` (from the counted snapshot) |
 | Replication | `peering.accepts`, `peering.sites`, `peering.drill_state` | `verified` (from logged agreements and drills) |
 | Capacity | `offer.storage.object.proven >= 2TB` | `verified` (capacity proofs) |
+| Network location | `node.asn`, `node.region` | `declared`; contradictions with probe-measured paths flagged |
+| Service-level terms | `offer.sla.availability >= 0.999`, `service.sla.latency.eu <= 50ms` | `declared` (the provider's commitment) |
+| Delivered quality | `node.probe.availability_30 >= 0.999`, `node.probe.latency_p95.eu <= 50ms`, `service.probe.availability_30` | `verified` (median of assigned probers over the last 30 epochs) |
+| Breach record | `offer.sla_breaches_30 == 0`, `offer.sla_breaches_30[latency] <= 1` | `verified` (logged `sla-breach` entries, net of appeals upheld) |
+| Eligibility | `eligible_for_me` | Evaluated by the asker's own client against the offer's `client_eligibility` and the asker's own proven claims; never sent to the index |
 
 Rules:
 
@@ -84,7 +90,11 @@ A client asks at least two index nodes of different operators and merges the
 results. A record returned by one and missing from another is still verified,
 and is used if it verifies.
 
-Ranking: proven match first, then operator score, then freshness of evidence.
+Ranking: proven match first, then delivered quality against the stated
+service-level terms (probe-measured, with fewer `sla-breach` entries ranked
+higher), then operator score, then freshness of evidence. Offers the asker is
+not eligible for are dropped by the asker's client, not by the index, so the
+index never learns the asker's claims.
 
 ## 4. Saved requirement profiles
 
@@ -92,6 +102,12 @@ A **requirement profile** is a named, signed requirement held by the tenant
 and logged by digest. A profile is bound to uses: placement of the tenant's
 units and replicas, peering placement profiles, and call policies of its
 services. Every use evaluates the profile at every checkpoint.
+
+The same document, signed by a provider, is the provider-side **client
+eligibility** of an offer or a service: who may consume it
+([resource-offering.md](resource-offering.md) §6b). A requirement profile
+picks providers; an eligibility predicate picks consumers. Both are checked
+at every checkpoint, and a failing one is flagged, then enforced.
 
 ## 5. Continuous compliance
 
@@ -114,6 +130,10 @@ flowchart TD
   to the non-compliant node from then on.
 - If no compliant node exists, the tenant is told; nothing is placed on a
   non-compliant node to keep a service up.
+- A profile may require delivered quality and a breach record (§2). Two
+  `sla-breach` entries of one term within 7 epochs count as a failed match
+  for an allocation under that offer, so placement re-places it
+  ([resource-offering.md](resource-offering.md) §6c).
 
 ## 6. Plugin listings
 

@@ -27,6 +27,14 @@ Arm TrustZone is neither family: it is the secure-world class `trustzone` (§2).
 | Trusted (`tpm`, `dice`) | Directory, index, prober, `trusted-host`, storage, network and relay offers, and every seat whose key meets the custody rule through a TPM-bound policy **[confirm]** |
 | Confidential (`sev-snp`, `tdx`, `cca`) | Everything a trusted node may hold, plus `confidential-host` and `cell-host` |
 | Secure-world (`trustzone`) | `secure-world-host` ([roles.md](roles.md) §1): key-holding trusted services sized for a trusted application (signing, sealing); never general workloads |
+| Light (no attestation) | None. A light node has no computing class: it holds no rule role and no seat, publishes no offer and runs no workload; it consumes, relays its own traffic and reads the log under the tier of [light-nodes.md](light-nodes.md) |
+
+The class boundary is the attestation verdict. A node without an affirming
+verdict from a supported root is a light node, whatever hardware it runs on;
+it becomes a trusted, confidential or secure-world node only through node
+admission ([admission.md](admission.md) §3), never by a statement. A provider
+decides whether its offers serve light nodes through its client eligibility
+([resource-offering.md](resource-offering.md) §6b).
 
 ## 3. Workload classes
 

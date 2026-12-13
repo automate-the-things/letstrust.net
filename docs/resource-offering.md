@@ -1,8 +1,8 @@
 # letstrust.net — Resource offering
 
-> **Status: NORMATIVE** · Scope: rows `resource-class-registry`, `offer-records`, `capacity-proofs`, `resource-metering`, `storage-offering`, `compute-offering`, `gpu-offering`, `network-offering`, `barter-arrangement`, `premium-arrangement`, `content-distribution`
+> **Status: NORMATIVE** · Scope: rows `resource-class-registry`, `offer-records`, `capacity-proofs`, `resource-metering`, `storage-offering`, `compute-offering`, `gpu-offering`, `network-offering`, `barter-arrangement`, `premium-arrangement`, `content-distribution`, `offer-terms`, `client-eligibility`, `service-level-terms`, `acceptance-window`, `hardware-replacement`
 > Conflicts with this document are defects. Fix them here first.
-> Any member offers resources to the network. Capacity is proven, never asserted; use is metered by signed usage records; the arrangement is barter (resource for resource) or premium (paid).
+> Any member offers resources to the network. Capacity is proven, never asserted; use is metered by signed usage records; the arrangement is barter (resource for resource) or premium (paid). An offer states who may use it and what service level it promises; a measured breach has an automatic, logged result.
 
 ---
 
@@ -40,9 +40,12 @@ one per node and class:
 | `capacity_proven` | `verified` | The last epoch's capacity proofs (§4) |
 | `hardware_class`, `confidential_class`, `gpu_class` | `measured` (or `endorsed` on a cloud vTPM) | The capability record |
 | `key_custody_class` | `measured` or `endorsed` | The manifest `keys[]` claims |
-| `site`, `jurisdiction` | `declared` | The operator; contradictions flagged by probes |
+| `site`, `region`, `asn`, `jurisdiction` | `declared` | The operator; contradictions flagged by probes (the ASN is checked against the address probes reach) |
 | `posture` | Each claim with its class | The node's manifest head |
-| `arrangements` | — | `barter`, `premium`, or both, with the premium terms reference |
+| `arrangements` | — | `barter`, `premium`, or both |
+| `terms_ref` | — | Digest of the provider's signed terms document (acceptable use, support, anything not machine-checked); the document is served at the node's endpoint and the digest binds it (§6a) |
+| `client_eligibility` | — | The predicate a consumer must meet, its enforcement and grace (§6b); absent means open |
+| `sla` | — | The service-level terms (§6c); absent means best effort |
 | `accepts_secure_storage` | `declared` | The operator; boolean, default true. Placement of secure-storage blocks considers only offers with it set ([secure-storage.md](secure-storage.md) §4, §10) |
 | `peering` | `declared` | The operator: whether it accepts peering, and the sites offered ([peering.md](peering.md)) |
 | `capability_record`, `manifest_head` | — | Digests of the records in force |
@@ -60,12 +63,16 @@ placement rules the network adds:
 - **Anti-affinity with oneself.** A consumer's replicas are never placed on
   nodes of its own related group (durability, and no self-consumption loops).
 - **Spread.** A stored object's replicas span distinct operators, and at
-  least two sites, as the consumer's redundancy setting asks. No one trust
-  root ends the admission chains of more of an object's replicas or
-  fragments than its redundancy tolerates losing (for a dispersed object, at
-  most `n − k` fragments, [secure-storage.md](secure-storage.md) §4), so one
-  trust-root quarantine cannot take out the object. Default redundancy:
-  three replicas over two sites, or 10 + 4 erasure coding.
+  least two sites, as the consumer's storage profile asks
+  ([secure-storage.md](secure-storage.md) §3a). No one trust root, region or
+  ASN holds more of an object's replicas or fragments than its redundancy
+  tolerates losing (for a dispersed object, at most `n − k` fragments,
+  [secure-storage.md](secure-storage.md) §4), so one trust-root quarantine,
+  one region outage or one network provider's failure cannot take out the
+  object. Default redundancy is a named profile: `replicated` (three
+  replicas over two sites in at least two regions) for objects the consumer
+  encrypts itself or publishes, and `standard` (AONT-RS 6 of 10) for secure
+  storage. The 10 data + 4 parity code is the `archive` profile.
 - **Proven capacity only.** A node is a candidate only for capacity its
   current proofs cover.
 
@@ -79,6 +86,46 @@ placement rules the network adds:
   own data enters the frozen state of
   [contribution-rule.md](contribution-rule.md) §6 (read-only, export always
   available) until the owner deletes it.
+- **Role lapse.** When a node loses a rule role its offers depend on (for
+  example `cell-host` or `confidential-host`, [roles.md](roles.md) §1), its
+  offers stop taking new allocations at that checkpoint, and work in flight
+  drains to other holders within the governed role-lapse grace (first value
+  1 epoch **[confirm]**) before the lapse takes full effect. A lapse for a
+  failed verdict or a quarantined root has no grace: keys are released to
+  the node no longer, and placement moves its work at once.
+
+## 3b. Hardware replacement
+
+A node whose TPM, processor or board fails is replaced by a new node that
+keeps the old node's history. The `node-migration` entry and the
+re-admission rules are in [admission.md](admission.md) §3; this section
+states what happens to offers and the data the node held.
+
+- **Before.** The replacement node is admitted normally on its own hardware
+  root, with an `admission-request` that names the node it replaces. The old
+  node signs the migration with its identity keys when it can still run; the
+  operator's administrators sign it in every case.
+- **History.** At the checkpoint of the `node-migration` entry the old node
+  is revoked, its hardware root stays used, and the new node carries the old
+  node's tenure and a reduced share of its node score, under the probation
+  of [admission.md](admission.md) §3. Seats the old node held are not carried:
+  they lapse and are filled again by the seat's own selection ([roles.md](roles.md) §1).
+- **Offers.** The old node's offer records are tombstoned. The new node
+  publishes its own, and its `capacity_proven` starts at zero until the
+  first epoch's proofs cover it (§4).
+- **Data it held.** If the old disks survive and move to the new node, the
+  `node-migration` entry maps the old node ID to the new one for every lease
+  and token bound to it ([secure-storage.md](secure-storage.md) §6a), and
+  probes resume against the new node; a block that fails is repaired as
+  usual. If the disks are lost, the leases fail their proofs and the owners'
+  agents repair them ([secure-storage.md](secure-storage.md) §7). Owners'
+  agents re-check placement limits against the new node's site, region and
+  ASN at the next repair check.
+- **Limits.** A node identity migrates at most once per governed period
+  (first value 180 days **[confirm]**), and the migration count is in the
+  node's record, so migration cannot launder a bad history or move an
+  identity between operators: the new node must belong to the same operator.
+
 
 ## 4. Capacity proofs
 
@@ -111,6 +158,123 @@ provider no barter credit and no reputation).
 
 A provider states which arrangements an offer accepts. A consumer may mix
 them per allocation.
+
+## 6a. Terms in force
+
+- An allocation names the offer record's digest and sequence it was made
+  under. The `terms_ref`, `client_eligibility` and `sla` of that record are
+  the terms in force for the allocation, and the consumer's agent keeps the
+  terms document the digest names.
+- A provider changes terms by publishing a new offer sequence. A change that
+  weakens the terms of an existing allocation applies to it only after the
+  terms notice period (first value 7 epochs), unless the consumer signs an
+  acceptance sooner. In the notice period the consumer may move its
+  allocation away with no effect on its own score.
+- A trusted service carries the same three fields in its `service-record`
+  ([trusted-services.md](trusted-services.md) §5).
+
+## 6b. Client eligibility
+
+A provider states who may use an offer. The predicate is the manifest filter
+document of [posture-search.md](posture-search.md) §2, evaluated on the
+consumer's proven claims only.
+
+| Field | Meaning |
+|---|---|
+| `predicate` | Paths over the consumer: `member` score, account age, the consumer node's class and attestation state, region, jurisdiction, and whether it is a light node ([light-nodes.md](light-nodes.md)) |
+| `enforcement` | `strict` (refuse at once) or `grace` (allow for the grace window, then refuse) |
+| `grace` | The grace window, within governed bounds (first value 7 epochs, at most 30) |
+| `check` | When the predicate is checked: at allocation, at each session, and at each checkpoint (all three by default) |
+| `policy` | Optional: a bounded policy for conditions the filter paths cannot state, run by the same policy evaluator under the same cost bound ([posture-search.md](posture-search.md) §7); its digest is in the offer record |
+
+Preset tiers, governed, which a provider names instead of writing a
+predicate:
+
+| Tier | `member` score | Account age | Consumer node | Light nodes |
+|---|---|---|---|---|
+| `open` | Any | Any | Any | Admitted |
+| `basic` | ≥ 0.5 | ≥ 7 days | Any | Admitted |
+| `standard` | ≥ 0.7 | ≥ 30 days | Admitted node with an affirming verdict | Refused |
+| `high` | ≥ 0.8 | ≥ 90 days | As `standard`, no upheld complaint against the account | Refused |
+| `maximum` | ≥ 0.9 | ≥ 180 days | As `high`, `measured` confidential class | Refused |
+
+- A consumer that fails a `strict` predicate is refused with
+  `client-not-eligible`, naming the failed paths. Under `grace`, the
+  consumer is told at the checkpoint that shows it and keeps its allocation
+  until the window ends, then the allocation enters the drain of §3a with the
+  consumer as owner: export stays available and nothing is deleted
+  ([contribution-rule.md](contribution-rule.md) §6, data safety).
+- A predicate on a claim the provider may not see is refused
+  (`claim-not-disclosed`) when the offer is published, never silently false.
+- A predicate may not name a consumer by identity or related group. Lists
+  of individuals are the provider's terms, not the network's.
+- The predicate language is bounded ([posture-search.md](posture-search.md)
+  §7), so evaluating eligibility costs a provider nothing unbounded.
+
+## 6c. Service-level terms
+
+An offer's `sla` states targets that probes can measure. Each target is
+checked from the assigned probers' logged results ([reputation.md](reputation.md)
+§4), so a breach is a defined event that anyone recomputes.
+
+| Term | Measured as | Example |
+|---|---|---|
+| `availability` | Share of probes answered correctly per epoch, median of the assigned probers | ≥ 0.999 |
+| `latency` | 95th-percentile probe round trip from probers in the stated regions | ≤ 50 ms from `eu` |
+| `throughput` | Probe-measured throughput for `network.*` and storage reads | ≥ 100 Mbit/s |
+| `proof_pass` | Share of capacity challenges passed (§4) | 1.0 |
+| `maintenance` | Allowed maintenance per period, announced ahead by a signed `maintenance` notice at least 1 epoch before | ≤ 48 hours per 30 epochs |
+| `support` | Response time to a consumer's signed request; not probe-measured | 24 hours |
+
+- **Breach.** At each epoch the score publishers compute, for every offer
+  with an `sla`, whether each measured term held, outside announced
+  maintenance within its allowance, and append an `sla-breach` entry for
+  each term that did not: the offer, the term, the measured value, the
+  target and the `probe-batch` roots it rests on. The entry is part of the
+  same recount as the score snapshot ([reputation.md](reputation.md) §5).
+- **Results, automatic and logged.**
+
+  | Result | Rule (first values) |
+  |---|---|
+  | Reputation | Each `sla-breach` is an input to the provider's delivered-versus-stated component, weighted by how far the value missed the target; a second breach of the same term within 30 epochs counts double |
+  | Acceptance window | The breached epoch's usage earns the provider no served credit and no usage reputation (§6d) |
+  | Re-placement | After 2 breaches of one term within 7 epochs, the consumer's agent and placement move the allocation to a compliant offer, as for a failed requirement profile ([posture-search.md](posture-search.md) §5); the consumer may also end the allocation at once, with no effect on its own score |
+  | Notice to the consumer | Each breach is shown to the consumers of the offer at the checkpoint that carries it |
+
+- **Appeal.** The provider may appeal an `sla-breach` within the appeal
+  window (first value 1 epoch), for example by showing the probers' path
+  was at fault. The appeal goes to [disputes.md](disputes.md); the
+  reputation effect stands until the appeal is upheld, and is then reversed.
+  Re-placement already done is not undone.
+- **What is not automatic.** `support`, terms in the `terms_ref` document,
+  quality of results and anything a probe cannot measure are settled only
+  through [disputes.md](disputes.md).
+- **No double count.** A `service` dispute over an epoch and term that
+  already carry an `sla-breach` entry is decided on the delivered share
+  ([disputes.md](disputes.md) §4.2), and the outcome replaces the automatic
+  reputation effect for that epoch instead of adding to it.
+- **No money in the result.** An SLA result is never a payment, a credit of
+  money or a deduction. Under the premium arrangement, the breach entries
+  are what the provider's own terms and the payment service act on, outside
+  the network ([funded-features.md](funded-features.md) §8).
+
+## 6d. Acceptance window
+
+Each epoch's usage of an allocation is provisional for the acceptance window
+(first value 3 epochs, the same 72 hours as
+[disputes.md](disputes.md) §3.1) after the epoch's usage summary is logged.
+Within it the consumer may withhold its countersignature on the
+`usage-summary` and file a dispute.
+
+- The usage counts towards the provider's `served` units in the barter balance (§7) and its usage
+  reputation only once the window closes with no `sla-breach` entry for that
+  epoch and no dispute open over it ([disputes.md](disputes.md)).
+- A breached or disputed epoch earns nothing until the breach is reversed on
+  appeal or the dispute is decided for the provider.
+- Under premium, a period's `payout-reference` is recorded only after the
+  window closes, so the payment service settles on the same evidence.
+- The window holds nothing of value: it delays what an epoch counts for and
+  never moves anything between parties.
 
 ## 7. The contribution balance is not a token
 
@@ -155,6 +319,21 @@ offers near their readers and served through gateways and trusted services.
 Each object is addressed by its digest, so any replica verifies; placement
 follows reads within the publisher's storage allocation; serving is metered
 as `network.bandwidth` and `storage.object` usage of the publisher.
+
+- **Profile.** Public objects use `replicated` ([secure-storage.md](secure-storage.md)
+  §3a): 3 replicas over at least two regions, with no two replicas on one
+  operator or ASN.
+- **Popularity.** The replica count rises with reads, within the publisher's
+  allocation: 5 at 100 reads per hour, 7 at 1,000 (first values), falling
+  back after a governed quiet period. New replicas go to offers in the
+  regions the reads come from.
+- **Multi-source fetch.** A reader fetches blocks from several replicas at
+  once, rarest block first, and verifies each block against the object's
+  Merkle root.
+- **Peer choice.** A reader prefers replicas by probe-measured throughput,
+  latency and uptime ([reputation.md](reputation.md) §4) and by its own
+  measurements, and drops a replica that returns a block that fails
+  verification.
 
 ## 9. Sequence
 

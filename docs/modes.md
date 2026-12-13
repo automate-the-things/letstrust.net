@@ -67,3 +67,26 @@ on every logged membership change.
 | Local or Hybrid tenant on the `raft` rung | P2P | Replica replacement: cell-host replicas join one at a time, then the self-run replicas leave |
 | Local or Hybrid tenant on another rung | P2P | The stack's tenant export and import into a new cell |
 | P2P | Local or Hybrid | Replica replacement in the other direction, each self-run replica needing the tenant's share quorum |
+
+## 6. Light and untrusted participation
+
+A device or machine without a qualifying hardware root
+([admission.md](admission.md) §4) is not admitted as a node, in any mode.
+It can still take part as a **light node**, under the tier, puzzle cost and
+capability set of [light-nodes.md](light-nodes.md):
+
+| Can | Cannot |
+|---|---|
+| Use the network as a client through a gateway or a site: search, consume services, read and verify directory records and checkpoints | Hold a rule role or a pool seat ([roles.md](roles.md) §1) |
+| Publish records its account may sign, under the account's quotas | Host cell replicas, other members' units or other parties' data, keys or evidence |
+| Belong to an account, which keeps every right the account has | Vote or count in an electorate as a node, or earn node reputation |
+
+- A light node is limited as its client class
+  ([ddos-protection.md](ddos-protection.md) §5.13) and is never a contact in
+  another node's routing table ([directory.md](directory.md) §3.1).
+- In Hybrid mode a deployment's non-qualifying machines join as light nodes;
+  its qualifying nodes are admitted as usual. In P2P mode a tenant's devices
+  reach their cell through a site (§4) whatever their hardware, since device
+  first contact is bound to the tenant.
+- A light node that later gains a qualifying root is admitted like any new
+  node; nothing it did as a light node is carried into the admission.

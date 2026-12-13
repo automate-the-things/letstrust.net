@@ -1,6 +1,6 @@
 # letstrust.net — DDoS protection
 
-> **Status: NORMATIVE** · Scope: rows `ingress-address-validation`, `pre-auth-limits`, `identity-quotas`, `load-shedding`, `reflection-guard`, `attack-signals`, `directory-hardening`, `anycast-ingress`
+> **Status: NORMATIVE** · Scope: rows `ingress-address-validation`, `pre-auth-limits`, `identity-quotas`, `load-shedding`, `reflection-guard`, `attack-signals`, `directory-hardening`, `anycast-ingress`, `source-scoring`, `request-cost`, `client-rate-limits`
 > Conflicts with this document are defects. Fix them here first.
 > Every limit named here is a governed parameter whose first value is set from the stage 0 load tests. Facts about QUIC, BGP and upstream filtering are marked **[confirm]** where a row depends on them.
 
@@ -48,11 +48,11 @@ flowchart TB
     L1[1 Site edge: anycast dilution, upstream filtering, never blackhole the shared prefix]
     L2[2 QUIC: Retry under load, 3x anti-amplification, no 0-RTT]
     L3[3 Cheap checks: size, version, ALPN, network ID]
-    L4[4 Pre-auth limits per source and prefix, puzzle on anonymous account creation]
+    L4[4 Per-source scores and limits, client-class limits, adaptive puzzles on unauthenticated paths]
   end
   subgraph Auth["Authenticated: identity costs hardware, tenure, reputation"]
     L5[5 Proof of admission or account key on every write]
-    L6[6 Quotas per related group by reputation tier]
+    L6[6 Quotas in cost units per related group by reputation tier]
     L7[7 Priority shedding and circuit breakers]
   end
   L1 --> L2 --> L3 --> L4 --> L5 --> L6 --> L7 --> S[Network services]
@@ -92,11 +92,25 @@ flowchart TB
 - Pre-authentication limits per source address and per aggregated prefix
   (IPv4 /24, IPv6 /48 first values) use the stack's pre-authentication rate
   limit, configured on each listener.
-- **Adaptive puzzle**: account creation, the one anonymous path
-  that creates durable state, requires a client puzzle when the creation rate
-  passes a governed threshold, with difficulty rising with load. Devices
-  never get puzzles: device first contact is bound to an enrolment code or a
-  tenant image ([modes.md](modes.md)), and microcontrollers cannot afford them.
+- **Adaptive puzzles.** Any unauthenticated path that makes a server do more
+  than a cached read can require a client puzzle: account creation (the one
+  anonymous path that creates durable state), anonymous gateway reads past
+  the anonymous class limit (§5.13), appraisal requests before admission,
+  pre-admission `enroll-01` requests, and referral requests at first
+  contact. A puzzle is required when the path's rate passes its governed
+  threshold or the source's score (§5.11) is in the puzzle band.
+- The puzzle is memory-hard (Argon2id) **[confirm]**, bound to the session's
+  address-validation token and the path, so a solution cannot be reused.
+  Difficulty rises with load in four governed levels (first values 16, 20,
+  24 and 28 bits of work at the stated memory) and doubles for each
+  violation by the source, halving again after each hour without one.
+- A source holds at most 3 pending challenges, receives at most 10 per
+  minute, and each lives 5 minutes. A solved puzzle raises the source's score
+  (§5.11).
+- Devices never get puzzles: device first contact is bound to an enrolment
+  code or a tenant image ([modes.md](modes.md)), and microcontrollers cannot
+  afford them. Admitted nodes and accounts never get puzzles on
+  authenticated sessions; they pay in quota (§5.12).
 
 ### 5.3 Proof of admission and identity quotas
 
@@ -115,9 +129,10 @@ flowchart TB
 
 - Node IDs are the digest of the admission certificate's key: a node cannot
   choose where it sits in the keyspace.
-- Each routing bucket admits at most a governed number of contacts per
-  operator and per address prefix, and prefers contacts with longer tenure and
-  higher score.
+- Each routing bucket and the whole routing table follow the diversity caps
+  and minimums of [directory.md](directory.md) §3.1, and prefer contacts with
+  longer tenure and higher score. Eclipse detection and recovery are in
+  [directory.md](directory.md) §9; hot records in §10 of that page.
 - Lookups run over `d` disjoint paths (first value 3) and accept a record
   only after checking its envelope; a contact that returns a record failing
   verification, or a contact list with unadmitted IDs, is dropped from the
@@ -126,11 +141,13 @@ flowchart TB
 - Records are signed, so a lookup can be answered by any replica and cached
   anywhere; a cache cannot forge, only withhold, and disjoint paths cover
   withholding.
-- Gets for keys with no record are answered from a negative cache with a
-  short expiry.
-- Acceptance is a simulation at tens of thousands of nodes under churn with a
-  stated share of hostile nodes, measuring lookup success and eclipse
-  resistance against stated targets.
+- Gets for keys with no record are answered from a negative cache for 5
+  minutes ([directory.md](directory.md) §5).
+- Acceptance is the staged simulation of [directory.md](directory.md) §8:
+  the flat overlay at 100,000 nodes and the two-level structure at 10M nodes
+  with a model to 1 billion, under churn with a stated share of hostile
+  nodes, measuring lookup success and eclipse resistance against stated
+  targets.
 
 ### 5.5 Verifier protection
 
@@ -146,13 +163,14 @@ Under load every service serves in this order and sheds from the bottom:
 
 1. Established sessions of admitted nodes holding a seat role.
 2. Established sessions of admitted nodes and accounts at the established tier.
-3. Other authenticated sessions.
-4. Unauthenticated requests with a valid Retry token or puzzle solution.
-5. Unauthenticated new requests.
+3. Other authenticated sessions of accounts and devices.
+4. Sessions of light nodes ([light-nodes.md](light-nodes.md) §4).
+5. Unauthenticated requests with a valid Retry token or puzzle solution.
+6. Unauthenticated new requests.
 
 Each dependency (Verifier, log, directory, CA) sits behind a circuit breaker.
 When a breaker opens: writes and admissions that need the dependency are
-refused with a typed retry-later error (fail closed); signed reads are served
+refused with the typed error `retry-later` ([architecture.md](architecture.md) §8f) (fail closed); signed reads are served
 from cache (they verify on their own). Breakers close on governed success
 counts.
 
@@ -195,6 +213,114 @@ counts.
   a payment-service authorisation, which costs the spammer money.
 - Listings: per-identity quotas and the mandatory manifest claims
   ([claims.md](claims.md) §4).
+
+### 5.11 Per-source scores
+
+Fixed limits are ceilings. Below them each listener scales a source's limit
+by a local score of how the source has behaved.
+
+- A source is an IPv4 address or an IPv6 /64. Its score runs from 0 to 1 and
+  starts at 0.5.
+- Each served valid request adds 0.001; each refused request takes 0.01; a
+  malformed request takes 0.05; a solved puzzle adds 0.05. The score decays
+  toward 0.5 with a half-life of 1 hour **[confirm]**.
+- Escalation: when more than 8 /64s of one /48 fall below 0.4 within 1 hour
+  **[confirm]**, the whole /48 is scored as one source for the next hour. An
+  IPv4 /24 escalates the same way.
+- Rates are counted over a sliding window of 1 second in 100 ms steps, with
+  bursts up to twice the limit.
+
+| Score | Effect on pre-authentication traffic |
+|---|---|
+| Below 0.2 | Dropped without a reply until the score recovers |
+| 0.2 to 0.4 | Puzzle required on every path of §5.2 |
+| 0.4 to 0.6 | The base limit of the source's class (§5.13) |
+| 0.6 to 0.8 | 1.5 times the base limit |
+| 0.8 and above | 2 times the base limit |
+
+Scores are local to each listener, never logged and never published, for the
+same reasons as attack signals (§5.8). A `rate-hint` may lower a prefix's
+starting score at the receiving gateway. A score never limits an
+authenticated session: identities are limited by their quota (§5.12).
+
+### 5.12 Request cost
+
+Quotas (§5.3) are counted in **cost units**, not in requests. A cost unit
+measures server work. It is not a token, a coin or a balance: it cannot be
+transferred, saved past its window or bought, and nothing about it is logged
+as value. No token, no coin, no blockchain ledger.
+
+| Request | Cost units **[confirm]** |
+|---|---|
+| A signed read served from cache | 1 |
+| A directory get | 2 |
+| A directory put | 5, plus 1 per KB |
+| A log append | 10 |
+| A certificate request | 20 |
+| An appraisal request | 50 |
+| A posture-search query | 1 to 100 by the query's planned cost; above 100, `query-too-expensive` ([posture-search.md](posture-search.md)) |
+| Any request that runs longer than 1 second | 10 times its cost |
+| A malformed request | 5, and the source's score falls (§5.11) |
+
+| Tier ([reputation.md](reputation.md) §5) | Cost units per minute, per related group **[confirm]** |
+|---|---|
+| Floor | 600 |
+| Standard | 3,000 |
+| Established | 10,000 |
+
+A spent quota is refused with `quota-exceeded`, which carries the end of the
+window as its retry time ([architecture.md](architecture.md) §8f). The cost
+table and the quotas are governed by `rule-change`.
+
+### 5.13 Client classes
+
+Every request belongs to one class, by how its session authenticated. Each
+class has its own limits; a class never borrows another's. The browser
+gateway's HTTPS and WebSocket limits per class are in
+[browser-gateway.md](browser-gateway.md) §6; this table holds the network
+side.
+
+| Class | Authenticated by | Base limit | Puzzles |
+|---|---|---|---|
+| Anonymous | Nothing beyond address validation | 60 requests per minute per source, 10 connections per source, scaled by the source's score (§5.11) | Yes (§5.2) |
+| Browser extension | A browser-gateway session ([browser-gateway.md](browser-gateway.md)): signed out it is Anonymous, signed in it is Account | As that class | As that class |
+| Light node | Its light identity ([light-nodes.md](light-nodes.md) §2) | The `light` tier ([light-nodes.md](light-nodes.md) §4) | Per its scrutiny level |
+| Account | The account key or a WebAuthn assertion | The account's quota in cost units (§5.12) | No |
+| Device | Its enrolment credential | Its tenant's quota, per device | Never |
+| Node | Its admission certificate | 100 requests per second from one peer, 1,000 per second from all peers, within its group's quota | No |
+| Seat and gateway | A pool member's key or gateway certificate | Served first (§5.6), its own limits per pool | No |
+
+| Native transport | Limit per authenticated session **[confirm]** |
+|---|---|
+| gRPC through a site | 100 requests per second, 10 streams |
+| QUIC between nodes | 200 requests per second, 50 streams |
+
+All base limits are first values set from the stage 0 load tests. A request
+over its class limit is refused with `rate-limited`; a spent quota with
+`quota-exceeded` ([architecture.md](architecture.md) §8f).
+
+### 5.14 Slow, idle and repeated requests
+
+- A handshake that does not finish within 10 seconds is dropped.
+- An unauthenticated session idle for 30 seconds is closed; an authenticated
+  one after 5 minutes.
+- A request that sends its body slower than a governed minimum rate after its
+  first 5 seconds is closed and costs the source 0.05 of score (slow-read
+  and slow-send attacks).
+- Directory lookups are iterative: a directory node never walks the overlay
+  on a client's behalf.
+- A node may request at most 10 certificates per minute; the CA pool's own
+  queue bound applies on top ([admission.md](admission.md) §6.9).
+
+### 5.15 Replay window
+
+- Every request that carries a nonce must be fresh: its time within 5
+  seconds of the receiver's clock ([architecture.md](architecture.md) §8c.1)
+  and its nonce unseen within the last 30 seconds.
+- Each listener caches at most 100,000 nonces, evicted only after their 30
+  seconds. When the cache is full, new unauthenticated requests are refused
+  with `retry-later` rather than evicting a live nonce, so nonce flooding
+  cannot open a replay window.
 
 ## 6. Under attack
 

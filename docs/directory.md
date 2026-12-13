@@ -1,6 +1,6 @@
 # letstrust.net — Directory
 
-> **Status: NORMATIVE** · Scope: rows `network-directory`, `directory-hardening`, `published-records`
+> **Status: NORMATIVE** · Scope: rows `network-directory`, `directory-hardening`, `directory-scale`, `published-records`
 > Conflicts with this document are defects. Fix them here first.
 > The directory is this repository's: a Kademlia overlay over QUIC run by directory-role nodes. It is not a database; every record verifies on its own.
 
@@ -25,6 +25,7 @@ payload opaque, so a new record kind needs no directory upgrade.
 | `offer-record` | The operator | Per node and resource class | [resource-offering.md](resource-offering.md) §2 | 1 day |
 | `cell-location` | The tenant account key, used inside the cell | Fixed per tenant | The cell's current replica nodes and membership sequence | 1 day |
 | `site-list` | The current key set **[confirm]** | Fixed | Site unicast addresses for bootstrap | 30 days |
+| `home-region` | The owner | Fixed | The owner's home region, in the two-level structure only (§8) | 7 days |
 
 The lifetimes are first values of governed parameters.
 
@@ -43,6 +44,38 @@ The lifetimes are first values of governed parameters.
 - An owner withdraws a record by putting a higher-sequence tombstone with an
   empty payload and a short expiry. Directory nodes return the tombstone, and
   search drops the subject.
+- The `k` replicas of a record span at least 3 ASNs. When the `k` closest
+  nodes do not, the record is also stored on the next closest nodes until
+  they do.
+
+### 3.1 Routing-table diversity
+
+The diversity caps of the seat pools ([roles.md](roles.md) §7) apply,
+scaled, to every routing bucket and to the whole routing table. Each cap is
+a share of the bucket's `k` contacts, and allows at least 1 contact.
+
+| Cap | Share | Per bucket of 20 |
+|---|---|---|
+| Related group (operator) | ≤ 5 % | 1 |
+| ASN | ≤ 15 % | 3 |
+| /24 (IPv4) or /48 (IPv6) | ≤ 3 % | 1 |
+| Country | ≤ 15 % | 3 |
+| Organization (DNS proof) | ≤ 5 % | 1 |
+| TPM or chip manufacturer | ≤ 30 %, at least 3 manufacturers in the table | 6 |
+| Region ([architecture.md](architecture.md) §8d.3) | ≤ 40 % of the table, at least 3 regions | — |
+
+Minimums over the whole table:
+
+- Distinct ASNs: at least `max(5, ⌊log2 N / 3⌋)`.
+- The ASNs of one hosting provider count as one ASN, from a governed list of
+  provider groups.
+- At least 30 % of contacts outside hosting-provider ASNs **[confirm]**.
+
+A contact that would break a cap is not added. Within the caps a node
+prefers contacts with longer tenure, higher score and lower round-trip time.
+The ASN, prefix and country of a contact come from its node record and the
+probes ([reputation.md](reputation.md) §4), never from the contact's word
+alone.
 
 ## 4. Writes
 
@@ -78,6 +111,12 @@ sequenceDiagram
 - `get(key)` returns the record and its envelope; the caller verifies it.
 - Lookups use `d` disjoint paths and the hardening rules of
   [ddos-protection.md](ddos-protection.md) §5.4.
+- A node batches up to 10 keys bound for one contact into one request, or
+  waits at most 50 ms to fill a batch.
+- A get for a key with no record is answered from a negative cache for 5
+  minutes.
+- A lookup has 10 seconds over all paths
+  ([architecture.md](architecture.md) §8e.1); a timeout is `timeout`.
 - Not found is not proof of absence: the result says the directory is
   incomplete by design.
 - Admitted nodes read directly; any other client reads through a gateway or a
@@ -101,3 +140,92 @@ publisher reads records the tenant marks for publication and signs them as
 `service-record` and `resource-record`; a tenant-private record is never
 published. A record from a suspended or revoked node is dropped by directory
 nodes at the checkpoint that carries the suspension.
+
+## 8. Scale and structure
+
+The directory targets 1 billion admitted nodes. Its structure follows the
+scale tiers of [architecture.md](architecture.md) §8d.1.
+
+| Tier | Nodes | Structure |
+|---|---|---|
+| 0 and 1 | Up to 1M | One flat overlay |
+| 2 and 3 | 1M and more | A regional overlay per governed region, and one global overlay |
+
+In the two-level structure:
+
+- **Regional overlays.** Every directory node joins the overlay of its
+  region. Records an owner holds about itself or its nodes (`node-record`,
+  `resource-record`, `capability-record`, `offer-record`, `cell-location`)
+  live in the overlay of the owner's home region.
+- **Global overlay.** Directory nodes at the established tier, about 10 % of
+  directory nodes **[confirm]**, also join the global overlay. It holds the
+  network-wide kinds (`site-list`, `service-record`, `attestation-manifest`,
+  `plugin-listing`) and one `home-region` pointer per owner, signed by the
+  owner, naming its home region (lifetime 7 days).
+- **A lookup** by owner reads the owner's `home-region` pointer from the
+  global overlay (usually from cache), then runs the disjoint lookup in that
+  region's overlay. Each node caches 1,000 regional and 10,000 global
+  contacts.
+- **Caps hold at both levels.** A regional table applies §3.1 within the
+  region; the global table applies it with the region cap.
+
+| Target | First value |
+|---|---|
+| Median lookup in the node's region | 200 ms |
+| Median lookup across regions | 500 ms |
+| Cache hits for lookups | 80 % |
+| Lookup success with the stated hostile share | 99 % |
+
+All are **[confirm in the simulation]**. Acceptance grows by stage
+([launch-stages.md](launch-stages.md) §2): a simulation of the flat overlay
+at 100,000 nodes, and of the two-level structure at 10M nodes with a model
+to 1 billion, each under churn with a stated hostile share of nodes, measuring
+lookup success, latency and eclipse resistance against these targets.
+
+## 9. Eclipse detection and recovery
+
+Each node checks its own routing table every 5 minutes.
+
+| Indicator | Signal |
+|---|---|
+| Diversity | Below a minimum of §3.1 |
+| Churn | More than 50 % of the table replaced in one hour |
+| Coordinated joins | More than 5 new contacts from one ASN or prefix within 15 minutes **[confirm]** |
+| Bucket targeting | New contacts clustered near the node's own ID |
+| Disagreement | Disjoint paths return different records or contact lists for one key |
+
+The diversity score is the lowest ratio of observed to required across the
+minimums of §3.1.
+
+| Score | Response |
+|---|---|
+| Below 75 % | Alarm; prefer contacts that raise diversity |
+| Below 50 %, or two other indicators at once | Defensive mode for at least 5 minutes |
+
+In defensive mode a node:
+
+1. accepts no new contact that does not raise diversity;
+2. drops contacts over a cap, newest first;
+3. refreshes its table from a new bootstrap sample (§6) and a site from the
+   signed site list;
+4. checks its latest checkpoint against a site over unicast;
+5. accepts a claim that a record is absent, or a contact list, only when 3
+   contacts in 3 ASNs agree.
+
+It leaves defensive mode when the score is at least 75 % and no indicator
+holds for 5 minutes. An eclipse cannot forge records or checkpoints; it can
+only withhold, and these steps restore the paths that withholding needs to
+block.
+
+## 10. Hot records
+
+- A replica that serves more than 1,000 gets per minute for one key marks
+  it hot.
+- A hot record is cached along the lookup paths on up to 100 nodes across
+  at least 3 regions. A cached copy lives at most 5 minutes or until the
+  record's expiry, whichever is first, and is refreshed every 30 seconds from
+  the `k` closest replicas while the key stays hot.
+- The key cools after 10 minutes below 500 gets per minute; the extra copies
+  then expire.
+- A cache cannot forge a record, only serve an old one; a reader that needs
+  the newest sequence asks the `k` closest replicas.

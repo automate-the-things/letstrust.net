@@ -93,7 +93,7 @@ sequenceDiagram
   participant E as Operators electorate (snapshot)
   participant Pu as Publishers
   participant G as Genesis key set (bootstrap only)
-  participant V as Verifiers and CA nodes
+  participant V as Verifiers and CA pool members
   O->>L: ballot trust-root-change (certificate, purpose, evidence)
   S->>L: sponsorships
   Note over L: opens, electorate and weights fixed
@@ -118,8 +118,34 @@ A compromised root (a leaked vendor key, a broken chain) cannot wait 14 days.
   [threat-model.md](threat-model.md) §2, and every quarantine they sign is
   listed on the network status. Council seats are the first seats opened to
   `seat` ballots.
-- Three of five council signatures on a `quarantine` entry quarantine a root
-  at the first co-signed checkpoint that carries it.
+- Three of five council signatures on a `quarantine` entry quarantine its
+  scope at the first co-signed checkpoint that carries it.
+- **Scope.** A quarantine names a trust root and one scope under it:
+
+  | Scope | Matches |
+  |---|---|
+  | `root` | Every chain that ends at the root |
+  | `model` | Chains at the root whose attested chip manufacturer and model match (the attributes of the `admission` entry, [admission.md](admission.md) §3 step 10) |
+  | `firmware-range` | As `model`, with the attested firmware version inside the named range |
+  | `hardware-root` | One hardware-root uniqueness value (a single leaked or cloned endorsement key) |
+
+  A flaw in one TPM model or firmware line is quarantined at that scope, not
+  by quarantining the manufacturer's whole root.
+- **Effect.** A quarantine names its effect: `suspend` (§6) or `restrict`,
+  under which matching nodes keep their admission and basic roles but lose
+  every seat and privileged role (CA pool member, co-signer, log node,
+  Verifier, gateway, token issuer, council) and may not be drawn for one
+  **[confirm]**.
+- **Revoked endorsement keys.** At every appraisal the Verifier checks the
+  node's endorsement certificate against its manufacturer's published
+  revocation list, fetched at least every 24 hours **[confirm]**, and against
+  the `hardware-root` quarantines in the fold. A listed key fails the
+  appraisal with `endorsement-revoked`. This is one check, the same for
+  admission and for continuous attestation.
+- Before signing, the council reads the impact with
+  `lt trust-roots impact <scope>`: the matching nodes, the seats and pool
+  members among them, and the threshold seats whose remaining holders would
+  stay above their thresholds.
 - The council can only quarantine. It cannot add a root, lift a quarantine or
   remove a root: trust only ever narrows on the fast path.
 - Every quarantine opens a `quarantine-ratify` ballot automatically: 7 days,
@@ -137,6 +163,31 @@ A compromised root (a leaked vendor key, a broken chain) cannot wait 14 days.
 - A council member who signs three quarantines that lapse unratified loses the
   seat by rule.
 
+## 5a. Admission alarm
+
+A burst of admissions under one source is the first sign of a broken chain.
+
+- At each checkpoint every publisher computes, from the `admission` entries,
+  the admissions per trust root, per chip manufacturer and per model over
+  the last 24 hours, against the same scope's daily mean over the previous 7
+  days. The rule is deterministic, so the publishers agree; an
+  `admission-alarm` entry counts at the publisher threshold.
+
+| Ratio to baseline | Effect |
+|---|---|
+| 3× | Warning on the network status; the security council is notified |
+| 5× | Council review due: a quarantine, or a logged finding that the burst is legitimate |
+| 10× | New admissions under that scope pause for 24 hours (`admission-paused`, refusal `admission-paused` in [admission.md](admission.md) §3) |
+
+- A pause stops only new admissions; admitted nodes are untouched. It lapses
+  at its end (`admission-pause-lapsed`) unless the council enters a
+  quarantine of that scope. The council cannot lift a pause early.
+- A scope with fewer admissions than the governed minimum count in the
+  baseline window raises no alarm, so a new model's first nodes do not trip
+  it **[confirm]**.
+- The same entries feed the CA pool's monitoring ([admission.md](admission.md)
+  §6.7).
+
 Why a council and not only a fast vote: a fast vote still needs hours to reach
 quorum while forged evidence admits nodes; a small, custody-bound council that
 can only narrow trust is the smallest power that closes that window, and the
@@ -144,9 +195,11 @@ ratification vote keeps it accountable.
 
 ## 6. Effect on admitted nodes
 
-| Event | Nodes whose admission chain ended at the root |
+| Event | Nodes in the quarantine's scope, or whose admission chain ended at the removed root |
 |---|---|
-| Quarantine | Suspended at the checkpoint that carries it: rule roles lapse and seats are suspended ([roles.md](roles.md) §1), capability records void, no new unit placed; running units of consumers are stopped by their own call policies ([claims.md](claims.md) §6) |
+| Quarantine, effect `suspend` | Suspended at the checkpoint that carries it: rule roles lapse and seats are suspended ([roles.md](roles.md) §1), capability records void, no new unit placed; running units of consumers are stopped by their own call policies ([claims.md](claims.md) §6) |
+| Quarantine, effect `restrict` | Keep admission and basic roles; every seat and privileged role lapses at the checkpoint, and the node is not drawn for one while the quarantine stands |
+| Ratified `hardware-root` quarantine | The admission is revoked (`admission-revoked`) |
 | Quarantine lapses | Reinstated (`admission-reinstated`) on their next fresh verdict; nothing is restored automatically |
 | Removal, mode `immediate` | As quarantine, then the admission is revoked |
 | Removal, mode `window` | Admitted until the governed window ends; each such node may re-admit by presenting evidence that chains to another active root (a firmware TPM after a discrete TPM's vendor is removed, for example); at the window's end the rest are revoked |
@@ -161,7 +214,7 @@ here may be admitted again only on a different hardware root **[confirm]**.
 2. At each co-signed checkpoint the publishers' threshold signs a
    `trust-root-list` per purpose (purpose, entries, checkpoint) that equals
    the fold, with its list position equal to the checkpoint's tree size. The
-   network agent on every Verifier and CA node of the network imports it
+   network agent on every Verifier and CA pool member of the network imports it
    into the deployment's trust-root store by the SDK's list sync, with the
    publishers' key set as that purpose's configured list authority, and
    records the checkpoint it synced to. The SDK's single-entry verbs
@@ -187,6 +240,8 @@ here may be admitted again only on a different hardware root **[confirm]**.
 
 - Every change is a logged entry: the ballot, sponsorships, votes, outcomes,
   quarantines and lapses.
+- `lt trust-roots impact <scope>` prints what a quarantine of that scope
+  would touch (§5).
 - The command `lt trust-roots at <checkpoint>` prints the set at any
   checkpoint and the entries that produced it; `lt trust-roots diff <a> <b>`
   prints what changed and why.
@@ -201,7 +256,9 @@ here may be admitted again only on a different hardware root **[confirm]**.
 - A lost share is replaced by a `key-set-change` signed by the remaining
   threshold. A compromise of shares below the threshold triggers that change
   at once.
-- Once the bootstrap ends, the key set signs only key-set changes
+- Once the bootstrap ends, the key set signs only key-set changes and the
+  CA's `emergency-pool` entries ([admission.md](admission.md) §6.8 level 3),
+  which name a VRF-drawn membership and are ratified by ballot afterwards
   **[confirm]**.
 - A bootstrap outcome that needs the countersignature and has none under a
   checkpoint within the governed countersignature window after closing has
@@ -224,3 +281,6 @@ criteria only by `ballot-kind-change`, §3), and part of the
 | `trust-root-change` sponsorships | 10, from other related groups |
 | Trust-root store staleness bound | 1 hour behind the latest co-signed checkpoint |
 | Removal mode `window` period | 30 days |
+| Endorsement revocation list fetch | At least every 24 hours **[confirm]** |
+| Admission alarm | 3× warning, 5× council review, 10× pause for 24 hours; baseline 7 days |
+| Admission alarm minimum count | 20 admissions in the baseline window **[confirm]** |

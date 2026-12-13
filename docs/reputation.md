@@ -42,9 +42,9 @@ and its components.
 | Uptime and reachability | `probe-batch` | Share of probes the node answered correctly, from distinct probers | Probers (§4) |
 | Delivered versus stated capability | `probe-batch`, `usage-summary` | Probes of stated capacity (accepting a small reservation, serving a stated port class) and contradictions between stated and measured attributes the catalog flags | Probers; the catalog's contradiction check |
 | Usage | `usage-summary` | Countersigned allocation by distinct consumers per epoch | Provider node, countersigned by the consumer |
-| Disputes and delistings | `dispute-outcome`, `delist`, `delist-lifted`, `outcome` | Upheld complaints, delistings, reinstatements on appeal | The voting component: `complaint`, `dispute`, `delisting` and `appeal` ballots ([voting.md](voting.md) §8) |
-| Tenure | `admission` | Time admitted without revocation | The log |
-| Role duties | Checkpoint co-signatures; `score-snapshot`; `outcome` | Co-signatures present, snapshots and outcomes that matched the recount | The log |
+| Disputes and delistings | `dispute-outcome`, `delist`, `delist-lifted`, `outcome`, `role-ban` | Upheld complaints, panel decisions and their overturns, unfounded filings, delistings, reinstatements on appeal, bans | Dispute panels ([disputes.md](disputes.md)); the voting component: `complaint`, `dispute`, `delisting` and `appeal` ballots ([voting.md](voting.md) §8) |
+| Tenure | `admission` | Time admitted without revocation, less dormant time (§5) | The log |
+| Role duties | Checkpoint co-signatures; `score-snapshot`; `outcome`; `pool-roster` duty metrics | Duties given, missed and late per pool member ([roles.md](roles.md) §11); snapshots, outcomes and rosters that matched the recount | The log |
 | Capacity proofs | `probe-batch` | Share of offered capacity proven, by class; failed storage and compute challenges | Probers ([resource-offering.md](resource-offering.md) §4) |
 | Peering | `failover-drill`, `failover-decision`, `dispute-outcome` | Drills passed on time, measured RPO and RTO against the agreement, posture-drift breaches | The log ([peering.md](peering.md)) |
 | Contribution | Contribution-rule states | Epochs spent short or frozen | The fold of [contribution-rule.md](contribution-rule.md) |
@@ -100,10 +100,38 @@ decline to countersign summaries; then that usage earns nothing.
 - **Caps.** A component's rise per epoch is capped; a new subject starts at a
   governed floor and reaches the role thresholds no faster than the tenure
   rule allows.
-- **Snapshots.** Publishers ([roles.md](roles.md)) each compute and append a
-  `score-snapshot`: the Merkle root over every subject's score and components,
-  the checkpoint, the rule-set version. A snapshot counts when the governed
-  publisher threshold of identical roots is under a co-signed checkpoint.
+- **Tenure rule.** A node becomes a pool candidate only when all of these
+  hold at the draw checkpoint:
+  - it has been admitted, without revocation and less dormant time, for at
+    least the role's minimum tenure ([roles.md](roles.md) §5);
+  - its score rose no faster than the early rise cap during its first 180
+    days admitted, and the rise cap after;
+  - its eligibility delay has passed: a per-node delay drawn by the VRF over
+    the node ID and its admission checkpoint, uniform in the role's delay
+    range, so a batch of nodes admitted together does not become eligible
+    together;
+  - its uptime over the last membership epoch meets the role's minimum
+    ([roles.md](roles.md) §5).
+
+  A failed duty or uptime check during probation restarts probation
+  ([roles.md](roles.md) §6).
+- **Idle decay.** A subject with no new evidence of activity in an epoch (no
+  probe answered, no usage, no duty, no vote) is idle. After the idle grace,
+  each idle epoch moves its score toward the floor with the idle half-life;
+  activity stops the decay, and the score rises again only under the rise
+  cap.
+- **Dormancy.** A node idle for the dormant mark is dormant: its tenure stops
+  counting and it draws no pool seat. To return it needs a fresh affirming
+  verdict and the re-tenure period of activity; dormant past the reset mark,
+  its tenure starts again from zero. Dormant nodes of one source returning
+  together raise the reactivation alarm ([roles.md](roles.md) §11).
+- **Snapshots.** Publishers ([roles.md](roles.md) §1) each compute and append
+  a `score-snapshot`: the Merkle root over every subject's score and
+  components, the checkpoint, the rule-set version. A snapshot counts when
+  identical roots from `t` publishers of distinct related groups are under a
+  co-signed checkpoint, where `t = ceil(2n/3)` of the publisher pool
+  ([roles.md](roles.md) §5); roots from two publishers of one related group
+  count once. The threshold grows with the pool, never a fixed count.
   A publisher that has not appended its snapshot within the governed outcome
   window after the epoch's closing checkpoint misses a role duty; misses in a
   governed share of epochs lapse the role by rule. Until the threshold is
@@ -134,28 +162,34 @@ flowchart LR
   AD --> F
   RS --> F
   F --> X[decay, caps, weighted geometric mean]
-  X --> SN[score snapshot: t publishers must agree]
+  X --> SN[score snapshot: t publishers of distinct groups agree]
   SN --> G[gates: roles, placement, ranking, electorates, quotas, claims]
   SN -.-> RC[anyone: lt score recompute / prove]
 ```
 
 ### First values
 
-Every value below is governed, changed only by `rule-change`, and part of
-the `network-genesis` input.
+Every value below is governed, changed only by `rule-change` within its
+bounds ([voting.md](voting.md) §8), and part of the `network-genesis` input.
 
-| Parameter | First value |
-|---|---|
-| Epoch | One day |
-| Probers per node (`k`) | 5 |
-| Prober deviation | More than 0.2 from the median in 5 of the last 30 epochs loses the role |
-| Half-lives | Verdicts and probes 30 days; usage 90 days; disputes 180 days |
-| Component weights | Equal among a subject's components |
-| Rise cap | 0.02 per component per epoch |
-| New-subject floor | 0.1 |
-| One counterparty's influence | At most 0.01 on a subject's score per epoch |
-| Publisher threshold and outcome window | As for ballots ([voting.md](voting.md) §8): 3 identical roots, 24 hours |
-| Appeal window and delist term | As for ballots ([voting.md](voting.md) §8): 14 days, 90 days |
+| Parameter | First value | Bounds |
+|---|---|---|
+| Epoch | One day | 1 hour – 7 days |
+| Probers per node (`k`) | 5 | 3–15, odd |
+| Prober deviation | More than 0.2 from the median in 5 of the last 30 epochs loses the role | 0.1–0.4; 2–10 of 30 |
+| Half-lives | Verdicts and probes 30 days; usage 90 days; disputes 180 days | Half to twice each |
+| Component weights | Equal among a subject's components | Each 0.5–2 times equal |
+| Rise cap | 0.02 per component per epoch | 0.005–0.05 |
+| Early rise cap | 0.005 per component per epoch for the first 180 days admitted | 0.001–0.01; 90–365 days |
+| New-subject floor | 0.1 | 0–0.3 |
+| One counterparty's influence | At most 0.01 on a subject's score per epoch | 0.001–0.05 |
+| Eligibility delay | CA pool 0–14 days; gateway 0–30 days; other pools 0–7 days **[confirm]** | 0–60 days |
+| Idle grace | 7 epochs | 3–30 epochs |
+| Idle half-life | 90 days **[confirm]** | 30–365 days |
+| Dormant mark, re-tenure, reset mark | Dormant after 90 days idle; 30 days of re-tenure **[confirm]**; tenure resets after 180 days dormant | 30–180 days; 7–90 days; 90–365 days |
+| Publisher threshold and outcome window | As for ballots ([voting.md](voting.md) §8): `t` of the publisher pool from distinct related groups, 24 hours | Never below `ceil(2n/3)`; 6–72 hours |
+| Appeal window and delist term | As for ballots ([voting.md](voting.md) §8): 14 days, 90 days | As there |
+| Penalties and ban terms | §8 | §8 |
 
 ## 6. Self-dealing and collusion
 
@@ -169,7 +203,11 @@ the `network-genesis` input.
 | Score publishers collude | A snapshot needs `t` identical roots; anyone recomputes and proves a wrong one |
 | Grinding new identities to escape bad history | Hardware-root uniqueness: a revoked or suspended node's root stays used; a new account starts at the floor and the tenure rule |
 | Ballot brigading against a competitor | Delisting needs sponsorship from other groups and an appeal path whose electorate excludes both sides |
-| Related accounts | Accounts sharing an administrator authenticator, a recovery share holder or a declared affiliation are one related group; an undeclared affiliation proven by a `complaint` ballot (subject `affiliation`, [voting.md](voting.md) §8) merges the groups by an `affiliation-merged` entry and is a `dispute-outcome` against both |
+| Related accounts | Accounts sharing an administrator authenticator, a recovery share holder or a declared affiliation are one related group; an undeclared affiliation proven before a dispute panel ([disputes.md](disputes.md)), or by an escalated `complaint` ballot ([voting.md](voting.md) §8), merges the groups by an `affiliation-merged` entry and is a severe `dispute-outcome` against both |
+| Sleeper nodes (admitted early, idle, then activated together) | Idle decay and dormancy (§5): dormant time earns no tenure; the reactivation alarm ([roles.md](roles.md) §11) |
+| A cartel inside a pool | VRF draws, diversity caps and the cross-role cap ([roles.md](roles.md) §6, §7); the correlated-signing alarm; term limits and cooldown |
+| Promotion waves from one source | The eligibility delay (§5); the promotion-anomaly alarm ([roles.md](roles.md) §11) |
+| False accusations | An unfounded filing costs the filer reputation, more on each repeat ([disputes.md](disputes.md) §9) |
 | Capacity fraud (phantom or junk capacity) | Placement-backed proofs; only proven capacity counts; failures enter the delivered-versus-stated component at full weight |
 | Barter loops | Symmetric serving nets to zero in balances; reciprocal usage counts once here |
 | Peering used to move data out or to inflate usage | Peering usage earns like any usage, under the same caps and related-group rules; an agreement names two groups and its streams are metered |
@@ -181,7 +219,7 @@ not prevented, only bounded by the caps and made visible in the log.
 
 | Gate | Rule |
 |---|---|
-| Roles | Each rule role has a minimum score ([roles.md](roles.md) §1); seat candidates need the seat's floor |
+| Roles | Each rule role has a minimum score ([roles.md](roles.md) §1); a pool candidate needs the pool's floor, tenure and uptime under the tenure rule (§5) |
 | Placement | Among hosts that meet a placement rule, preference by operator score; never a substitute for the consumer's own appraisal |
 | Listing rank | Search ranks by attested match first, then operator score ([posture-search.md](posture-search.md)) |
 | Vote eligibility | Each ballot kind's electorate has a floor (first values: `operators` 0.5, `members` 0.3; [voting.md](voting.md) §8) |
@@ -189,7 +227,7 @@ not prevented, only bounded by the caps and made visible in the log.
 | Quotas | Directory write quotas and rate limits rise with score tier ([ddos-protection.md](ddos-protection.md) §5.3) |
 | Funded work | A developer's open claims are limited by score ([funded-features.md](funded-features.md) §5) |
 
-## 8. Delisting and appeal
+## 8. Penalties, delisting and appeal
 
 - **Automatic suspension, not delisting.** A failed verdict, a quarantined
   root or a void capability record removes a listing from results at once
@@ -207,6 +245,36 @@ not prevented, only bounded by the caps and made visible in the log.
   excluded.
 - **End of term.** At the end of its term a delisting lifts by a
   `delist-lifted` entry at that checkpoint.
+- **Reputation at risk.** A pool member or a dispute panel member puts its
+  score at risk for as long as it serves: a proven fault in the role costs it
+  the penalty below and the role. Nothing of value is deposited or seized.
+  No token, no coin, no blockchain ledger.
+
+| Class | Examples | Penalty | Ban from pools (first value) |
+|---|---|---|---|
+| Equivocation | Two inconsistent checkpoint signatures, outcomes, rosters or threshold shares | Dispute component to zero; operator score to the floor | Permanent, every pool |
+| Severe | An invalid signature or share, a wrong snapshot, outcome or roster, a proven undeclared affiliation | Dispute component failure at full weight | 90 days, every pool of the role's class |
+| Moderate | A duty lapse ([roles.md](roles.md) §11) | Dispute component failure at half weight | 7 days, that pool |
+| Minor | A late duty | A debit of 0.02 on the `operator` score | None |
+
+Disputes between parties carry the severity weights of
+[disputes.md](disputes.md) §4; an upheld Severe or Critical dispute against a
+pool member's operator counts here as severe.
+
+- **Repeats.** Three moderate penalties within 90 days count as one severe.
+- **Binding.** A ban is a `role-ban` entry naming the subject, its hardware
+  roots, its related group, the class and the term. It binds every node under
+  those roots and every account of the group, so a new node or identity does
+  not escape it.
+- **Bounds.** Severe ban 30–365 days; moderate ban 1–30 days; minor debit
+  0.005–0.1; the equivocation class is an invariant.
+- **Panel members and filers.** A panel member's reputation at risk (a
+  verdict overturned on appeal, a missed duty, an undeclared conflict) and
+  the escalating penalty for unfounded filings are in
+  [disputes.md](disputes.md) §9 and §10; they enter the dispute component
+  here.
+- **Reporters.** A filing upheld by a panel or ballot credits the filer's
+  `member` score, within the rise cap **[confirm]**.
 - **Rule errors** (a rule-set defect) are corrected by a `rule-change`, never
   by editing a snapshot.
 
@@ -231,7 +299,7 @@ public at least as a digest; this is the price of a score anyone can check.
 
 ## 10. What reputation is not
 
-- Not a currency or a stake: it cannot be transferred, sold or spent.
+- Not a currency or a stake: it cannot be transferred, sold or spent. What a role holder risks is its own reputation (§8).
 - Not a substitute for attestation: a high score never lets a node hold a
   role its hardware does not qualify for, and a consumer always appraises a
   node itself before releasing a key.

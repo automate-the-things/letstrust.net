@@ -32,8 +32,9 @@ proven_offered(g, c)  ≥  M(c) × allocated(g, c)
 
 ## 2. The arithmetic
 
-Let `N` be the replication factor (or the erasure-coding expansion, for
-example 1.4 for 10 data + 4 parity), `o` the storage overhead for metadata and
+Let `N` be the raw bytes per logical byte of the consumer's storage profile
+([secure-storage.md](secure-storage.md) §3a): the replica count, or for a
+dispersed object `(n / k) × r × (1 + decoy ratio)`; `o` the storage overhead for metadata and
 rebalancing headroom, `u` the fill ceiling the network keeps on any node so
 it can absorb failures, and `a` the share of offered capacity online and
 proven at a given time. First estimates **[new; to be measured in the stage 0
@@ -45,15 +46,18 @@ Raw capacity the network needs per logical byte stored:
 R = N × (1 + o) / (u × a)
 ```
 
-| Redundancy | R |
-|---|---|
-| 3 replicas | 3 × 1.1 / 0.72 = **4.58** |
-| 2 replicas | 2 × 1.1 / 0.72 = **3.06** |
-| Erasure 10 + 4 (1.4) | 1.4 × 1.1 / 0.72 = **2.14** |
+| Storage profile | N | R |
+|---|---|---|
+| `replicated` (3 replicas) | 3.00 | 3 × 1.1 / 0.72 = **4.58** |
+| 2 replicas (owner profile) | 2.00 | 2 × 1.1 / 0.72 = **3.06** |
+| `archive` (AONT-RS 10 of 14, decoys 0.10) | 1.54 | 1.54 × 1.1 / 0.72 = **2.35** |
+| `standard` (AONT-RS 6 of 10, decoys 0.25; the default) | 2.08 | 2.08 × 1.1 / 0.72 = **3.18** |
+| `sensitive` (AONT-RS 7 of 12, decoys 0.50) | 2.57 | 2.57 × 1.1 / 0.72 = **3.93** |
+| `critical` (AONT-RS 6 of 10, `r = 2`, decoys 0.25) | 4.17 | 4.17 × 1.1 / 0.72 = **6.37** |
 
 **If the multiple were applied to logical bytes** (the 20 GB example with
 40 GB offered), a 2x rule would supply 2 raw bytes per logical byte against
-the 3.06 to 4.58 needed with replication: the network would run out of
+the 2.35 to 6.37 needed across the named profiles: the network would run out of
 capacity as it grew. Even 3x falls short with three replicas.
 
 **Applied to raw allocation** (this page's rule), the network needs only

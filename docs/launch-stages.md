@@ -1,6 +1,6 @@
 # letstrust.net — Launch stages
 
-> **Status: NORMATIVE** · Scope: row `launch-stages`
+> **Status: NORMATIVE** · Scope: rows `launch-stages`, `bootstrap-phases`, `independent-cosigners`
 > Conflicts with this document are defects. Fix them here first.
 
 ---
@@ -17,10 +17,10 @@ format: the signed-object formats freeze at stage 1.
 
 | Stage | Switched on by the governed lists |
 |---|---|
-| 0. Test network | Everything except a connected payment service: payment rows run only against the conformance double; on the test network's own genesis, for invited operators and members (the governed `invited` list); seats held by letstrust.net |
-| 1. Production opening | Everything on the production genesis: admission of every qualifying class (trusted and confidential), Hybrid and P2P modes, resource offers under barter (and premium once the payment service is connected), the contribution rule, secure storage, peering, trusted services, posture search, voting in every ballot kind (with the bootstrap countersignature while its criteria are unmet), funded features; seats held by letstrust.net **[confirm]** |
-| 2. Open seats | Seat ballots open for council seats first, then Verifier, co-signer, CA issuer, log node and token issuer seats beyond letstrust.net's **[confirm]** |
-| 3. Open gateways | Gateway seats for other operators, once the routing-registry and legal review of operators announcing the network's prefix is done |
+| 0. Test network | Everything except a connected payment service: payment rows run only against the conformance double; on the test network's own genesis, for invited operators and members (the governed `invited` list); pools held by the test genesis's bootstrap holders (§4) |
+| 1. Production opening | Everything on the production genesis: admission of every qualifying class (trusted and confidential), Hybrid and P2P modes, resource offers under barter (and premium once the payment service is connected), the contribution rule, secure storage, peering, trusted services, posture search, voting in every ballot kind (with the bootstrap countersignature while its criteria are unmet), funded features; pools held by the bootstrap holders the production genesis names, letstrust.net among them, under the independent co-signer gate (§2) **[confirm]** |
+| 2. Drawn pools | `seat` ballots open for the security council first; then each pool moves from bootstrap holders to VRF draws as it meets its growth condition (§4), in the order Verifier, co-signer, publisher, token issuer, log node, CA pool **[confirm]** |
+| 3. Open gateways | The gateway pool drawn per region for every operator, once the routing-registry and legal review of operators announcing the network's prefix is done |
 
 The launch stage and the per-capability switches are governed lists. A stage
 changes only by `rule-change` outcome, after its gates (§2) are recorded met;
@@ -37,10 +37,19 @@ custody rule ([roles.md](roles.md) §4).
 
 Before stage 1:
 
+- **Independent co-signers.** Co-signers of related groups other than
+  letstrust.net's hold more than `n − t` of the co-signer seats, from at
+  least two such groups **[confirm]**, so letstrust.net never holds `t` and
+  cannot co-sign a checkpoint alone; a log rewritten by letstrust.net is
+  refused by the others. The gate stays a rule after stage 1: a bootstrap
+  roster that breaks it is refused, and drawn pools meet it through the
+  related-group cap ([roles.md](roles.md) §7).
 - Every signed object proven by test vectors and the compatibility matrix.
 - Rehearsed on the test network: an upgrade, a measurement retirement, a
-  trust-root quarantine and its ratification, a trust-root removal with the
-  window effect, a seat change, a key-set rotation, a disaster recovery of the
+  trust-root quarantine and its ratification, a measurement quarantine and a
+  fast add, a trust-root removal with the window effect, a pool draw, a
+  standby promotion after a duty lapse, an emergency pool change and its
+  ratification, a log sequencer succession, a key-set rotation, a disaster recovery of the
   log, a detected log fork, an anycast failover, a Verifier outage, a peering
   failover drill, a contribution-rule freeze and restore, a P2P cell replica
   replacement, and the bootstrap hand-over, with the test network's genesis
@@ -62,22 +71,26 @@ Before stage 1:
   secure storage, published; provider premium terms before the payment flag
   is set; public network status live.
 
-Before stage 2: every seat key's custody evidence re-appraised by a Verifier
-of another related group; at least two hardware vendors among seat holders.
-Before stage 3: the routing review above; route origin authorisation issuance
-and revocation rehearsed on a seat change.
+Before stage 2: every bootstrap holder's custody evidence re-appraised by a
+Verifier of another related group; the network in the Early phase or later
+(§4); at least three manufacturers among each pool's eligible nodes
+([roles.md](roles.md) §7). Before stage 3: the routing review above; route
+origin authorisation issuance and revocation rehearsed on a gateway pool
+change.
 
 The 60-day soak on the test network, with every rehearsal passed inside it,
 is the exit criterion of stage 0.
 
 ## 3. Where each switch is enforced
 
-The owner of each capability refuses what the governed lists do not allow; a
+The component behind each capability refuses what the governed lists do not
+allow; a
 screen reading the stage is never the only check.
 
 | Capability | Enforced by |
 |---|---|
-| Seats | The voting component's `seat` hook and each role's receiver |
+| Pool seats | The counted `pool-roster`, `pool-change` and `emergency-pool` entries, and each role's receiver ([roles.md](roles.md) §2) |
+| Council seats and pool removals | The voting component's `seat` hook |
 | Hosting, cells, peering placement | The stack's placement |
 | Trust-root changes | The `trust-root` hook and the bootstrap countersignature |
 | Gateway announcement | `gatewayd` origination through the permit |
@@ -86,3 +99,46 @@ screen reading the stage is never the only check.
 
 Each enforcing row refuses a capability the current stage does not switch on
 with `stage-not-open`.
+
+## 4. Bootstrap phases and pool growth
+
+The network passes through bootstrap phases by admitted node count. A phase
+is reached only when its node count and its minimum distinct operators and
+ASNs among admitted nodes all hold, with 10 % hysteresis on the node count.
+
+| Phase | Admitted nodes | Minimum operators (related groups) | Minimum ASNs |
+|---|---|---|---|
+| Genesis | 0–100 | 3 | 2 |
+| Early | 100–1,000 | 5 | 3 |
+| Growth | 1,000–10,000 | 10 | 5 |
+| Mature | 10,000 and more | 20 | 7 |
+
+Every value is governed, changed only by `rule-change`, within half to twice
+each first value.
+
+Each pool ([roles.md](roles.md) §5) grows in three steps:
+
+1. **Bootstrap holders.** While `round(p × N)` is below the pool's floor, or
+   the eligible set cannot fill `n` and the standby set within the diversity
+   caps, the genesis document names the pool's holders and their key digests
+   ([signed-objects.md](signed-objects.md) §1). letstrust.net runs a
+   backbone of 10 to 20 nodes among them **[confirm]**. Bootstrap holders meet
+   the custody rule, log duty metrics and lapse by duty like any member; the
+   genesis key set replaces one by a `pool-bootstrap` entry, which a
+   `pool-change-ratify` ballot ratifies once the voting component is on
+   ([voting.md](voting.md) §8).
+2. **Mixed.** From the first epoch in which the growth condition holds, the
+   draw ([roles.md](roles.md) §6) fills seats from eligible candidates.
+   Bootstrap holders keep the seats the draw has not yet filled, count as one
+   related group, are exempt from the term limit, and give up seats by at
+   most the size step per epoch, so a pool never turns over at once.
+3. **Drawn.** When no bootstrap holder remains, or at the Mature phase at the
+   latest, the pool is fully drawn. A former bootstrap holder stands as an
+   ordinary candidate under every cap.
+
+The growth condition for a pool is: `round(p × N)` at or above its floor, the
+network at the Early phase or later, and an eligible set that fills `n` and
+the standby set within the caps. With the CA pool's 5 % below 10K nodes and
+its floor of 20, for example, the condition can first hold at 400 admitted
+nodes, once enough of them have the 180 days of tenure. The co-signer gate
+of §2 binds in every step.
