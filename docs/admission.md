@@ -24,7 +24,11 @@ administrator. There is no account without a hardware authenticator.
    account, used to countersign what its administrators sign
    ([signed-objects.md](signed-objects.md) §2) **[confirm]**.
 4. Account kinds are attributes, not separate accounts: an account may be a
-   consumer, an operator, a developer and a maintainer at once.
+   consumer, an operator, a developer and a maintainer at once. An account
+   may also certify light identities for devices that cannot be admitted
+   ([light-nodes.md](light-nodes.md) §2), and its administrators sign in to
+   the browser gateway with a WebAuthn assertion
+   ([browser-gateway.md](browser-gateway.md) §5).
 5. Every registration, removal and recovery is logged
    ([signed-objects.md](signed-objects.md) §6: `account`,
    `authenticator-added`, `authenticator-removed`, `account-key`,
@@ -158,8 +162,8 @@ operator's own platform (§8).
     [trust-roots.md](trust-roots.md) §5). The node is admitted only once its
     `admission` entry and its batch root are under a co-signed checkpoint.
 11. **Config.** The node fetches its device profile from the control plane
-    over mTLS with its admission certificate, and its roles, seats and
-    governed lists from the log.
+    over mTLS with its admission certificate, and its roles, pool
+    memberships and governed lists from the log.
 
 ```mermaid
 sequenceDiagram
@@ -198,8 +202,8 @@ sequenceDiagram
 | Suspended | A continuous-attestation verdict fails or passes its governed maximum age; the trust root its chain ended at is quarantined or removed ([trust-roots.md](trust-roots.md) §6); its operator is delisted | A fresh passing verdict whose chain ends at an active root, and no delisting in force; the exit is logged as `admission-reinstated` |
 | Revoked | Operator withdrawal; a removal ballot outcome; a measurement retired with no upgrade within the window | Never; the hardware root stays used |
 
-A suspended node keeps its records but holds no rule role, its seats are
-suspended ([roles.md](roles.md) §1), it is not returned by search and it is
+A suspended node keeps its records but holds no rule role, its pool seats
+are suspended ([roles.md](roles.md) §1), it is not returned by search and it is
 given no new unit. A node whose verdict cannot be refreshed because the
 Verifier is unreachable is not suspended until the governed grace window
 passes.
@@ -227,6 +231,32 @@ passes.
 | Admissions under the chain's trust root, manufacturer or model are paused by an admission alarm ([trust-roots.md](trust-roots.md) §5a) | `admission-paused` |
 | The CA pool's pending queue is full; the error carries a retry time (§6.9) | `ca-busy` |
 | The CA pool is degraded and issues no new admission (§6.8) | `ca-degraded` |
+
+### 3.1 Hardware replacement
+
+A node whose TPM, processor or board fails is replaced by a new node that
+keeps the old node's history. What happens to its offers and the data it
+held is in [resource-offering.md](resource-offering.md) §3b.
+
+- **Entry.** A `node-migration` entry names the old node ID, the new node ID
+  and the reason (`tpm-failure`, `board-failure`, `processor-failure`,
+  `planned`). The operator's administrators sign it at their usual
+  threshold, and the old node signs with its identity key when it can still
+  run. The new node's `admission-request` names the old node.
+- **Admission.** The new node passes `enroll-01` on its own hardware root
+  with a fresh uniqueness value; the old hardware root stays used and is
+  never reusable. The new node belongs to the same operator
+  (`migration-operator-mismatch`), and no pool seat moves with it.
+- **History.** At the checkpoint of the entry the old node is revoked. The
+  new node carries the old node's tenure and the migration score carry of
+  its node score (§7), under the migration probation (§7), in which it holds
+  no pool seat and is not drawn for one ([roles.md](roles.md) §6). An upheld
+  violation during probation extends the probation by its length
+  **[confirm]**.
+- **Rate.** A node identity migrates at most once per migration period (§7;
+  `migration-too-soon`). The migration count is in the node record.
+- **Leases and tokens** bound to the old node ID are remapped by the entry
+  ([resource-offering.md](resource-offering.md) §3b).
 
 ## 4. Qualifying hardware
 
@@ -263,15 +293,17 @@ The network CA is a hybrid threshold CA held by the **CA pool**. No CA
 private key exists in one place: the classical half of every certificate is
 a FROST threshold signature, and the post-quantum half is a Merkle batch
 whose root at least `t` pool members sign with ML-DSA-87. Both halves are
-always required.
+always required. The CA pool also holds the network zone's key-signing key,
+a separate long-lived FROST group key ([dns.md](dns.md) §6).
 
 ### 6.1 The CA pool
 
 - **Size.** `n = clamp(round(p × N), floor, cap)`, where N is the number of
   nodes admitted at the epoch's checkpoint and p falls with network size
-  (§7). The pool rules every threshold seat role shares are in
-  [roles.md](roles.md): sizing, VRF selection, diversity caps, tenure,
-  probation, standby and failover.
+  (§7). The pool rules every pool role shares are in
+  [roles.md](roles.md): sizing (§5), VRF selection, tenure and probation
+  (§6), diversity caps (§7), standby and failover (§8), and duty metrics and
+  alarms (§11).
 - **Threshold.** `t = ceil(2n/3)`, for the FROST groups and for batch roots
   alike. A certificate is forged only by `t` colluding members; availability
   comes from the standby set, the staggered groups and the renewal grace
@@ -298,8 +330,8 @@ always required.
 - **Bootstrap.** While N is too small to meet the floor, the genesis document
   names the bootstrap pool and its member keys
   ([signed-objects.md](signed-objects.md) §1), and the bootstrap phases of
-  [launch-stages.md](launch-stages.md) set the minimum operators and ASNs the
-  pool spans.
+  [launch-stages.md](launch-stages.md) §4 set the minimum operators and ASNs
+  the pool spans.
 
 ### 6.2 Member keys and shares
 
@@ -442,7 +474,8 @@ A peer accepts a node certificate only if every step passes:
 5. The certificate's `admission` entry, the batch root and the rotation
    certificate are under co-signed checkpoints, and no later
    `admission-suspended` or `admission-revoked` entry for it is known at the
-   peer's latest checkpoint (revocation by checkpoint).
+   peer's latest checkpoint (revocation by checkpoint; its latency is in
+   [architecture.md](architecture.md) §8c.3).
 6. The certificate is within its validity, or within the renewal grace of
    §6.8.
 
@@ -463,7 +496,9 @@ keys. No smaller group can forge one.
   every batch root and every rotation certificate is logged. A certificate
   without both entries under a co-signed checkpoint is refused.
 - **`ca-ceremony` entries**, each signed by the ML-DSA-87 member keys of at
-  least `t` members unless stated:
+  least `t` members unless stated. A pool replaced at recovery level 3
+  (§6.8) is named by a standalone `emergency-pool` entry
+  ([roles.md](roles.md) §8), not a `ca-ceremony` kind:
 
 | Kind | Body | Signed by |
 |---|---|---|
@@ -474,9 +509,9 @@ keys. No smaller group can forge one.
 | `refresh` | Pool, key, participants, new commitments digest | At least `t` holders |
 | `reshare` | Pool, key, old and new membership, new commitments digest | At least `t` old holders |
 | `emergency-dkg` | As `dkg`, with the trigger and recovery level (§6.8) | At least `t` members of the new membership |
-| `emergency-pool` | Pool, the new membership drawn by the VRF, the trigger | The genesis key set threshold (§6.8 level 3) |
 
-- **Proven faults.** A member lapses by rule ([roles.md](roles.md)), with a
+- **Proven faults.** A member lapses by rule ([roles.md](roles.md) §8,
+  §11), with a
   reputation penalty on its operator ([reputation.md](reputation.md) §6),
   for: a share or a batch-root
   signature on a request that fails the §3 step 9 checks; two different
@@ -486,7 +521,7 @@ keys. No smaller group can forge one.
   signed objects that anyone can check.
 - **Monitoring.** Duty metrics per member (shares given, missed and late;
   batch roots signed and missed; DKG rounds completed) are read from the
-  batch roots and ceremony entries. The alarms of [roles.md](roles.md)
+  batch roots and ceremony entries. The alarms of [roles.md](roles.md) §11
   (correlated signing patterns, issuance spikes) and the admission-spike
   alarm per trust root, manufacturer and model
   ([trust-roots.md](trust-roots.md) §5a) read the same log.
@@ -508,8 +543,8 @@ Recovery levels:
 |---|---|---|
 | 1. Outgoing key extension | A group's DKG fails before its rotation | The outgoing key keeps issuing, refreshed at each missed rotation, for at most the governed extension; the other groups carry the load; the DKG is retried at the next head start |
 | 2. Emergency DKG | Health below `t`, or 3 consecutive failed DKGs of one group | Standbys promoted; an emergency DKG (timeout 5 minutes; on abort, restarted with 80 % of the reachable members); its rotation certificate carries the recovery key's signature and `t` member signatures of the new membership; logged as `emergency-dkg` |
-| 3. Emergency pool change | The pool cannot regain `t` within the governed outage period, or more than 50 % of it is excluded for proven faults within 24 hours | The genesis key set signs an `emergency-pool` entry naming a new membership drawn by the VRF over the latest co-signed checkpoint from the eligible nodes; it chooses no member by name. The new pool runs a DKG and a new recovery key; a ballot ratifies the change afterwards |
-| 4. Partition | The pool's threshold is unreachable for 1 hour while more than a third of known nodes are unreachable | The minority side issues nothing; renewals ride on the grace rule; the pool resumes on the side holding `t` when the partition heals |
+| 3. Emergency pool change | The pool cannot regain `t` within the governed outage period, or more than 50 % of it is excluded for proven faults within 24 hours | The genesis key set signs an `emergency-pool` entry naming a new membership drawn by the VRF over the latest co-signed checkpoint from the eligible nodes; it chooses no member by name. The new pool runs a DKG and a new recovery key; a `pool-change-ratify` ballot ([voting.md](voting.md) §4) ratifies the change afterwards |
+| 4. Partition | The pool's threshold is unreachable for 1 hour while more than a third of known nodes are unreachable ([architecture.md](architecture.md) §8b) | The minority side issues nothing; renewals ride on the grace rule; the pool resumes on the side holding `t` when the partition heals |
 
 - **Degraded.** A pool is degraded at a checkpoint when none of its issuing
   groups has a `rotate` entry within the governed degraded mark (first value
@@ -537,7 +572,10 @@ Recovery levels:
 ### 6.10 Enrolment protocol
 
 ACME `enroll-01` (§3 step 6), the platform's TCG-CSR-IDEVID ceremony with
-credential activation, and its DICE variant.
+credential activation, and its DICE variant. Its timeouts are those of
+[architecture.md](architecture.md) §8e.1, and the clock-skew allowance on
+its evidence freshness is the clock rule of
+[architecture.md](architecture.md) §8c.1.
 
 ## 7. First values
 
@@ -576,6 +614,9 @@ Every value here is governed, changed only by `rule-change`, and part of the
 | CA member key | ML-DSA-87 |
 | Node identity | ML-DSA-87 and ECDSA P-384 (TPM), both required |
 | One-time enrolment key lifetime | 7 days |
+| Migration score carry | 0.5 of the old node's node score **[confirm]** |
+| Migration probation | 90 days **[confirm]** |
+| Migration period | At most one migration per node identity per 180 days **[confirm]** |
 
 ## 8. Control planes
 

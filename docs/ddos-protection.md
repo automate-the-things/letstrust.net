@@ -121,6 +121,9 @@ flowchart TB
 - Quotas per identity: records held, bytes held, writes per minute, open
   ballots, votes replaced, pledges per epoch. Quotas rise by reputation tier
   (floor, standard, established) and are per related group, not per node.
+  Light nodes have their own `light` tier below the floor, per light
+  identity and per account ([light-nodes.md](light-nodes.md) §4); a light
+  identity never rises out of it.
 - A new admission starts at the floor tier; the tier rises only with tenure
   and score ([reputation.md](reputation.md) §5).
 - Admissions per operator per epoch are limited ([admission.md](admission.md)).
@@ -130,7 +133,9 @@ flowchart TB
 - Node IDs are the digest of the admission certificate's key: a node cannot
   choose where it sits in the keyspace.
 - Each routing bucket and the whole routing table follow the diversity caps
-  and minimums of [directory.md](directory.md) §3.1, and prefer contacts with
+  and minimums of [directory.md](directory.md) §3.1 (the pool caps of
+  [roles.md](roles.md) §7, scaled to bucket size, applied to routing
+  contacts), and prefer contacts with
   longer tenure and higher score. Eclipse detection and recovery are in
   [directory.md](directory.md) §9; hot records in §10 of that page.
 - Lookups run over `d` disjoint paths (first value 3) and accept a record
@@ -161,7 +166,7 @@ flowchart TB
 
 Under load every service serves in this order and sheds from the bottom:
 
-1. Established sessions of admitted nodes holding a seat role.
+1. Established sessions of admitted nodes holding a pool role.
 2. Established sessions of admitted nodes and accounts at the established tier.
 3. Other authenticated sessions of accounts and devices.
 4. Sessions of light nodes ([light-nodes.md](light-nodes.md) §4).
@@ -184,7 +189,7 @@ counts.
 
 ### 5.8 Attack signals
 
-- Gateways of seat-holding operators exchange signed `rate-hint` objects:
+- Gateways in the gateway pool exchange signed `rate-hint` objects:
   a source prefix, the observed rate, an expiry of at most one hour.
 - A hint only tightens the pre-authentication limit for that prefix at the
   receiving gateway; it never blocks outright and never affects
@@ -288,7 +293,7 @@ side.
 | Account | The account key or a WebAuthn assertion | The account's quota in cost units (§5.12) | No |
 | Device | Its enrolment credential | Its tenant's quota, per device | Never |
 | Node | Its admission certificate | 100 requests per second from one peer, 1,000 per second from all peers, within its group's quota | No |
-| Seat and gateway | A pool member's key or gateway certificate | Served first (§5.6), its own limits per pool | No |
+| Pool member and gateway | A pool member's key or gateway certificate | Served first (§5.6), its own limits per pool | No |
 
 | Native transport | Limit per authenticated session **[confirm]** |
 |---|---|

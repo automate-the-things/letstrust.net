@@ -62,6 +62,14 @@ flowchart TD
 
 - Operators may not list light nodes in a `resource-record` or an
   `offer-record`: capacity on the network comes from admitted nodes.
+- A light node does no verifiable work and holds no computing class
+  ([computing-classes.md](computing-classes.md) §2). As a client it is
+  refused by the client eligibility tiers `standard`, `high` and `maximum`
+  and admitted by `open` and `basic`
+  ([resource-offering.md](resource-offering.md) §6b).
+- This list matches the light participation of [modes.md](modes.md) §6; a
+  light node's limits are those of its client class
+  ([ddos-protection.md](ddos-protection.md) §5.13).
 - A light node's misbehaviour is attributed to its controlling account
   and can be a dispute against that account ([disputes.md](disputes.md)).
 
@@ -131,8 +139,7 @@ the `network-genesis` input. Values marked **[confirm]** are proposed here.
 
 - Accounts and authenticators: [admission.md](admission.md) §1.
 - Quota tiers, puzzles, shedding and client classes:
-  [ddos-protection.md](ddos-protection.md) §5.2, §5.3, §5.6, §5.13 (the
-  `light` class is proposed there).
+  [ddos-protection.md](ddos-protection.md) §5.2, §5.3, §5.6, §5.13.
 - Trust-root changes: [trust-roots.md](trust-roots.md) §4.
 - This page is owned by the network's maintainers; its rows are in
   [SPEC.md](SPEC.md).

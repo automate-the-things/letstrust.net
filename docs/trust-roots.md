@@ -81,7 +81,9 @@ during bootstrap to `seat`, `rule-change` and `ballot-kind-change` outcomes
 - What a proposal carries: the certificate, the purpose and formats, the
   action (`add`, `remove`, `repurpose`, `lift-quarantine`), the evidence for it
   (vendor publication, fingerprint confirmation, incident report), and for
-  `remove` the effect mode (§6).
+  `remove` the effect mode (§6). For an `add`, the evidence may include
+  what light nodes on the unlisted root showed over the observation period
+  ([light-nodes.md](light-nodes.md) §6).
 - Votes are trust decisions, so weight is never pledged money or reputation.
 
 ```mermaid
@@ -108,7 +110,7 @@ sequenceDiagram
 
 A compromised root (a leaked vendor key, a broken chain) cannot wait 14 days.
 
-- The **security council** is a seat role of five holders, elected by `seat`
+- The **security council** is the network's one elected body, five seats elected by `seat`
   ballots, from five different related groups, with role keys meeting the
   custody rule ([roles.md](roles.md) §4).
 - The five-related-group rule binds every `seat` outcome for the council.
@@ -146,6 +148,10 @@ A compromised root (a leaked vendor key, a broken chain) cannot wait 14 days.
   `lt trust-roots impact <scope>`: the matching nodes, the seats and pool
   members among them, and the threshold seats whose remaining holders would
   stay above their thresholds.
+- **Measurements.** With the same 3 of 5 signatures the council may append a
+  `measurement-quarantine` that takes one measurement off the governed list,
+  for a model or firmware line as its advisory names; its effect, upgrade
+  window and ratification are in [voting.md](voting.md) §7.
 - The council can only quarantine. It cannot add a root, lift a quarantine or
   remove a root: trust only ever narrows on the fast path.
 - Every quarantine opens a `quarantine-ratify` ballot automatically: 7 days,
@@ -219,7 +225,9 @@ here may be admitted again only on a different hardware root **[confirm]**.
    publishers' key set as that purpose's configured list authority, and
    records the checkpoint it synced to. The SDK's single-entry verbs
    (quarantine) are used only to apply an emergency quarantine before the
-   next list arrives.
+   next list arrives. A `quarantine` or `measurement-quarantine` also travels
+   as a broadcast announcement, so it reaches every peer before the next
+   list ([architecture.md](architecture.md) §8e, §8c.3).
 3. An appraisal states the list position, that is the checkpoint, of the set
    it used. A Verifier whose
    store is older than the governed staleness bound refuses to appraise
@@ -256,10 +264,11 @@ here may be admitted again only on a different hardware root **[confirm]**.
 - A lost share is replaced by a `key-set-change` signed by the remaining
   threshold. A compromise of shares below the threshold triggers that change
   at once.
-- Once the bootstrap ends, the key set signs only key-set changes and the
-  CA's `emergency-pool` entries ([admission.md](admission.md) §6.8 level 3),
-  which name a VRF-drawn membership and are ratified by ballot afterwards
-  **[confirm]**.
+- Once the bootstrap ends, the key set signs only key-set changes,
+  `emergency-pool` entries for any pool ([roles.md](roles.md) §8;
+  [admission.md](admission.md) §6.8 level 3) and `pool-bootstrap` entries,
+  each naming a VRF-drawn membership and ratified afterwards by a
+  `pool-change-ratify` ballot ([voting.md](voting.md) §8) **[confirm]**.
 - A bootstrap outcome that needs the countersignature and has none under a
   checkpoint within the governed countersignature window after closing has
   no effect; its ballot ends Failed ([voting.md](voting.md) §4).

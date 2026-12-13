@@ -11,7 +11,7 @@
 | Part | Does |
 |---|---|
 | Browser extension | Holds the network's genesis key set and a signed `site-list`; picks gateways; verifies every answer; shows attested status of services the user visits |
-| Gateway API | HTTPS and WebSocket endpoints on gateway seat holders: directory reads, search, checkpoints and proofs, account sign-in and account-signed publication |
+| Gateway API | HTTPS and WebSocket endpoints on gateway pool members: directory reads, search, checkpoints and proofs, account sign-in and account-signed publication |
 | The network | Directory, log and services behind the gateway, reached over the network protocol |
 
 ```mermaid
@@ -20,7 +20,7 @@ flowchart LR
     EXT[extension: genesis key set, site-list, verifier]
     PAGE[web page]
   end
-  subgraph Gateways["Gateway seat holders (k chosen)"]
+  subgraph Gateways["Gateway pool members (k chosen)"]
     G1[gateway A]
     G2[gateway B]
   end
@@ -36,11 +36,11 @@ flowchart LR
 
 ## 2. Who serves
 
-- The gateway API runs on gateway seat holders of the regional gateway
+- The gateway API runs on members of the regional gateway
   pools ([roles.md](roles.md) §1 and §10, [ingress.md](ingress.md) §7),
   on the anycast address for the first request and on site unicast
   addresses after a `site-referral` ([ingress.md](ingress.md) §2).
-- Gateway seat rules apply: pool draw, minimum tenure, custody rule. The
+- Gateway pool rules apply: pool draw, minimum tenure, custody rule. The
   gateway API adds a service rule: the gateway's uptime and bandwidth over
   the last epoch meet the governed minimums, or it stops serving the API
   (its other duties continue).
@@ -157,7 +157,7 @@ score and its /48 or /24 escalation apply
 | Account | The account key or a WebAuthn assertion on each request | The account's quota in cost units | 20 per account | 600 per minute per session | Within the account's quota |
 | Light node | Its `light-identity` ([light-nodes.md](light-nodes.md) §2) | The `light` tier limits ([light-nodes.md](light-nodes.md) §4) | 8 per light identity | 600 per minute per session | Within its account's quota |
 | Node | Its admission certificate | As §5.13 for nodes | 50 streams per peer | — | Within its group's quota |
-| Seat | A gateway-seat certificate | Served first, its pool's own limits | Per pool | — | Forwarded objects only |
+| Pool member | A gateway-seat certificate | Served first, its pool's own limits | Per pool | — | Forwarded objects only |
 
 - **Over the limit.** The gateway answers HTTP 429 with `Retry-After` and
   the network's typed refusal: `rate-limited` for a class limit,
@@ -215,7 +215,7 @@ the `network-genesis` input. Values marked **[confirm]** are proposed here.
 
 ## 10. Built on
 
-- Gateway seats, the gateway pool and the custody rule:
+- The gateway pool and the custody rule:
   [roles.md](roles.md) §1, §4 and §10.
 - Anycast, site referral and the site list: [ingress.md](ingress.md) §2
   and §5.

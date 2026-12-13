@@ -69,7 +69,7 @@ flowchart LR
 ## 4. Discovery
 
 - An agent with the `standard` scope may publish an `agent-listing` in the
-  directory ([directory.md](directory.md) §2, proposed kind): its
+  directory ([directory.md](directory.md) §2): its
   certificate digest, capability tags, interfaces, rate limits it accepts,
   and terms reference.
 - Search filters agents by capability tags, the host node's attested

@@ -40,12 +40,12 @@ and its components.
 |---|---|---|---|
 | Attestation freshness and class | `capability-digest`, `admission-suspended` | Share of the epoch the node held an affirming verdict; the class of that verdict (`measured` confidential > `measured` TPM > `endorsed`) | The Verifier on every appraisal |
 | Uptime and reachability | `probe-batch` | Share of probes the node answered correctly, from distinct probers | Probers (§4) |
-| Delivered versus stated capability | `probe-batch`, `usage-summary` | Probes of stated capacity (accepting a small reservation, serving a stated port class) and contradictions between stated and measured attributes the catalog flags | Probers; the catalog's contradiction check |
-| Usage | `usage-summary` | Countersigned allocation by distinct consumers per epoch | Provider node, countersigned by the consumer |
-| Disputes and delistings | `dispute-outcome`, `delist`, `delist-lifted`, `outcome`, `role-ban` | Upheld complaints, panel decisions and their overturns, unfounded filings, delistings, reinstatements on appeal, bans | Dispute panels ([disputes.md](disputes.md)); the voting component: `complaint`, `dispute`, `delisting` and `appeal` ballots ([voting.md](voting.md) §8) |
-| Tenure | `admission` | Time admitted without revocation, less dormant time (§5) | The log |
+| Delivered versus stated capability | `probe-batch`, `usage-summary`, `sla-breach` | Probes of stated capacity (accepting a small reservation, serving a stated port class) and contradictions between stated and measured attributes the catalog flags; `sla-breach` entries, weighted by how far the measurement missed the terms, a repeat within 30 epochs **[confirm]** counting double ([resource-offering.md](resource-offering.md) §6c) | Probers; the catalog's contradiction check; score publishers (§5) |
+| Usage | `usage-summary` | Countersigned allocation by distinct consumers per epoch; usage counts only after its acceptance window closes ([resource-offering.md](resource-offering.md) §6d) | Provider node, countersigned by the consumer |
+| Disputes and delistings | `dispute-outcome`, `delist`, `delist-lifted`, `outcome`, `role-ban` | Upheld complaints, panel decisions and their overturns, unfounded filings, delistings, reinstatements on appeal, bans; weighted by the severities and penalties of [disputes.md](disputes.md) §4.1, §9 and §10 | Dispute panels ([disputes.md](disputes.md)); the voting component: `complaint`, `dispute`, `delisting` and `appeal` ballots ([voting.md](voting.md) §8) |
+| Tenure | `admission`, `node-migration` | Time admitted without revocation, less dormant time (§5); a hardware replacement carries part of the score under migration probation ([admission.md](admission.md) §3.1) | The log |
 | Role duties | Checkpoint co-signatures; `score-snapshot`; `outcome`; `pool-roster` duty metrics | Duties given, missed and late per pool member ([roles.md](roles.md) §11); snapshots, outcomes and rosters that matched the recount | The log |
-| Capacity proofs | `probe-batch` | Share of offered capacity proven, by class; failed storage and compute challenges | Probers ([resource-offering.md](resource-offering.md) §4) |
+| Capacity proofs | `probe-batch`, `block-corrupt` | Share of offered capacity proven, by class; failed storage and compute challenges; a `block-corrupt` notice counts as a failed proof at a weight of 0.5 **[confirm]** | Probers ([resource-offering.md](resource-offering.md) §4); storage holders |
 | Peering | `failover-drill`, `failover-decision`, `dispute-outcome` | Drills passed on time, measured RPO and RTO against the agreement, posture-drift breaches | The log ([peering.md](peering.md)) |
 | Contribution | Contribution-rule states | Epochs spent short or frozen | The fold of [contribution-rule.md](contribution-rule.md) |
 
@@ -78,6 +78,20 @@ decline to countersign summaries; then that usage earns nothing.
 - **Probes go only to addresses in signed records** of admitted nodes, at a
   governed rate, so the probe mechanism cannot be aimed at a third party
   ([ddos-protection.md](ddos-protection.md) §5.7).
+- **Clock skew.** Each probe carries the prober's time; a node outside the
+  clock rule's bound misses a duty ([architecture.md](architecture.md)
+  §8c.1).
+- **Gateways.** Gateway pool members are also probed by forwarding canaries
+  ([ingress.md](ingress.md) §8).
+- **Region and ASN.** Probers check a node's declared region and ASN
+  against measured paths and probe latency, and flag contradictions
+  ([architecture.md](architecture.md) §8d.3).
+- **Service levels.** For an offer or service with service-level terms, the
+  assigned probers measure latency from the regions the terms name and call
+  a service's registered health operation
+  ([resource-offering.md](resource-offering.md) §6c).
+- **Partitions.** A probe failure inside an open `partition` does not count
+  against the node ([architecture.md](architecture.md) §8b.1).
 
 ## 5. Computation
 
@@ -136,7 +150,9 @@ decline to countersign summaries; then that usage earns nothing.
   window after the epoch's closing checkpoint misses a role duty; misses in a
   governed share of epochs lapse the role by rule. Until the threshold is
   met, the recompute result is shown as `unconfirmed` ([voting.md](voting.md)
-  §6).
+  §6). The publishers append the epoch's `sla-breach` entries in the same
+  recount as the snapshot ([resource-offering.md](resource-offering.md)
+  §6c).
 - **Rule-set changes.** A score rule-set change applies from the first epoch
   that starts after the outcome's checkpoint, never mid-epoch.
 - **Recompute.** `lt score recompute --checkpoint <c>` rebuilds the snapshot
@@ -242,7 +258,8 @@ not prevented, only bounded by the caps and made visible in the log.
   subject's related groups. A reversed delisting is lifted and its dispute
   component removed from that checkpoint on. One appeal per delisting. For a
   rule-based delisting, which has no proposer, only the subject's group is
-  excluded.
+  excluded. Appeals of a dispute outcome follow
+  [disputes.md](disputes.md) §7.
 - **End of term.** At the end of its term a delisting lifts by a
   `delist-lifted` entry at that checkpoint.
 - **Reputation at risk.** A pool member or a dispute panel member puts its

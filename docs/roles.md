@@ -27,7 +27,7 @@
 | Gateway | Serves first contact on the anycast address | Pool per region (§10) | operator 0.8 | Custody rule | — |
 | Log node | Replicates and verifies the transparency log; a drawn sequencer committee orders it (§9) | Pool (§6) | operator 0.8 | Custody rule | — |
 | Co-signer | Co-signs log checkpoints | Pool (§6) | operator 0.7 | Custody rule | — |
-| CA pool member | Holds an ML-DSA-87 member key and a FROST share of each rotation's issuing key ([admission.md](admission.md) §6) | Pool (§6) | operator 0.9 | Custody rule; a discrete TPM 2.0 or a confidential class **[confirm]** | — |
+| CA pool member | Holds an ML-DSA-87 member key and FROST shares of the pool's issuing and recovery keys ([admission.md](admission.md) §6) | Pool (§6) | operator 0.9; 180 days admitted, 95 % uptime ([admission.md](admission.md) §7) | Custody rule; a discrete TPM 2.0 or a confidential class **[confirm]** | — |
 | Security council | Quarantines trust roots and measurements ([trust-roots.md](trust-roots.md) §5, [voting.md](voting.md) §7) | `seat` ballot (five) | operator 0.8 | Custody rule; five related groups | — |
 
 - **Rule roles.** A governed rule per role: qualifying class, custody class,
@@ -66,8 +66,13 @@
   ([voting.md](voting.md) §7), by missed duties (§11), or by rule for a
   proven fault (a wrong snapshot, outcome or roster, a false
   countersignature, a co-signer signature on two inconsistent checkpoints,
-  an invalid threshold share, three unratified quarantines). Proven faults
-  carry the reputation penalties of [reputation.md](reputation.md) §8.
+  an invalid threshold share, three unratified quarantines; the CA pool's
+  proven faults are listed in [admission.md](admission.md) §6.7). Proven
+  faults carry the reputation penalties of [reputation.md](reputation.md) §8.
+- **Lapse grace.** A rule role that lapses keeps a role-lapse grace of 1
+  epoch **[confirm]** to finish in-flight work, taking no new work; there is
+  no grace for a failed or stale verdict or a quarantined root
+  ([resource-offering.md](resource-offering.md) §3a).
 
 ## 2. Enforcement
 
@@ -202,7 +207,8 @@ The threshold rule and the trust-root rule (§1) are invariants: no
   the hardware and custody rule (§1, §4), declares a candidacy for the role
   in its capability record, holds a VRF key registered at least one epoch
   earlier, is not in cooldown, holds no active ban
-  ([reputation.md](reputation.md) §8), and is not barred by a `seat` or
+  ([reputation.md](reputation.md) §8), is not in a migration probation
+  ([admission.md](admission.md) §3.1), and is not barred by a `seat` or
   dispute outcome.
 - **Draw checkpoint.** Each membership epoch begins at the first co-signed
   checkpoint after the epoch boundary. Its root is the draw seed for every
@@ -266,14 +272,17 @@ under 10).
   manufacturer and model come from the admission evidence; the organization
   is a domain the operator proves by a DNS record naming its operator
   identity **[confirm]**. Undeclared organizations count as their related
-  group.
+  group. The organization cap counts every related group linked to one
+  organization, and keeps counting a link for the cap memory period after it
+  ends ([federation.md](federation.md) §2.3).
 - **Short pools.** If the eligible set cannot fill a pool within the caps,
   the seats stay vacant; the caps are never relaxed by the draw. A pool held
   below `t` this way follows §8.
 - **Bootstrap holders.** Genesis holders are exempt from the caps until the
   pool's first draw and count as one related group.
 - **Routing contacts.** The same caps, scaled to bucket size, apply to the
-  contacts of every routing bucket ([ddos-protection.md](ddos-protection.md)).
+  contacts of every routing bucket ([directory.md](directory.md) §3.1,
+  [ddos-protection.md](ddos-protection.md) §5.4).
 
 ## 8. Standby and failover
 
@@ -353,6 +362,11 @@ Recovery levels, for every threshold pool:
   `announce-permit` weight ([ingress.md](ingress.md) §3).
 - **Failover.** A region below its floor borrows from the adjacent region's
   pool and its standbys until a draw fills it.
+- **Client selection, canaries and drain** are in
+  [ingress.md](ingress.md) §7 to §9. Gateway pool members also serve the
+  browser gateway API under its service rule
+  ([browser-gateway.md](browser-gateway.md) §2) and the network zone's DNS
+  ([dns.md](dns.md) §4).
 
 ## 11. Duty metrics and monitoring
 
@@ -368,7 +382,13 @@ input of the score ([reputation.md](reputation.md) §3).
 | Publisher | Snapshots, outcomes, rosters and duty metrics signed | 3 missed of 30 epochs |
 | Token issuer | Partial signatures on issuance requests | More than 5 % of requests missed in 7 days |
 | Verifier | Countersignatures within their window | 3 missed or late in 30 days |
-| Gateway | Reachable announce and first contact under probes | Uptime below the minimum over 7 days |
+| Gateway | Reachable announce and first contact under the forwarding canaries ([ingress.md](ingress.md) §8) | Uptime below the minimum over 7 days, or more than 10 % of canaries dropped in one epoch |
+
+- **Partitions.** Missed duties of a member in a region under an open
+  `partition` entry do not count toward its lapse
+  ([architecture.md](architecture.md) §8b.1).
+- **Clocks.** A member whose clock is off by more than the clock rule's bound
+  counts a missed duty ([architecture.md](architecture.md) §8c.1).
 
 Alarms (each logged as a `pool-alarm` entry):
 

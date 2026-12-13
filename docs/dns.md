@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 1. Node names | One name per admitted node, from its key | Derived from the `node-record`; zone signed (§6) | Gateways (§4) |
 | 2. Records | `dns-record` objects in the directory: A, AAAA, CNAME, TXT, SRV, MX, HTTPS | The name's controller (§3) | Gateways, from the directory |
-| 3. Gateway DNS | Authoritative service for the network zone on the anycast address | Zone keys (§6) | Gateway seat holders ([roles.md](roles.md) §1 and §10) |
+| 3. Gateway DNS | Authoritative service for the network zone on the anycast address | Zone keys (§6) | Gateway pool members ([roles.md](roles.md) §1 and §10) |
 | 4. Custom domains | A domain outside the network zone, proven by its holder and served by the network | The domain holder's key (§5) | Gateways, after NS delegation |
 
 The network zone is the zone recorded for each network by
@@ -34,8 +34,8 @@ exists no zone name is fixed; this page writes `<zone>`, and examples use
 
 ## 3. Records
 
-A `dns-record` is a directory record kind (proposed for
-[directory.md](directory.md) §2).
+A `dns-record` is a directory record kind ([directory.md](directory.md)
+§2).
 
 | Field | Rule |
 |---|---|
@@ -72,7 +72,7 @@ if every check passes:
 
 ## 4. Gateway DNS
 
-- Gateway seat holders serve the network zone authoritatively on the
+- Gateway pool members serve the network zone authoritatively on the
   anycast address, port 53, over UDP and TCP
   ([ingress.md](ingress.md) §1 and §7). DNS over TLS and DNS over HTTPS on the
   same address are optional per network **[confirm]**.
@@ -165,14 +165,14 @@ sequenceDiagram
 
 | Zone | Key-signing key | Zone-signing keys | Where held |
 |---|---|---|---|
-| Network zone | A long-lived FROST(Ed448, SHAKE256) group key of the CA pool, separate from the hourly issuing keys; DNSSEC algorithm 16 (Ed448) **[confirm resolver support]** | One per gateway seat holder, listed in the DNSKEY set the KSK signs; online signing | KSK shares as CA pool shares ([admission.md](admission.md) §6); ZSKs as role keys under the custody rule ([roles.md](roles.md) §4) |
+| Network zone | A long-lived FROST(Ed448, SHAKE256) group key of the CA pool, separate from the hourly issuing keys; DNSSEC algorithm 16 (Ed448) **[confirm resolver support]** | One per gateway pool member, listed in the DNSKEY set the KSK signs; online signing | KSK shares as CA pool shares ([admission.md](admission.md) §6); ZSKs as role keys under the custody rule ([roles.md](roles.md) §4) |
 | Federated organization zone | The organization's own key | The organization's own keys | The organization's control plane ([federation.md](federation.md) §4) |
 | Custom domain | The domain holder's key | The domain holder's keys, or gateway ZSKs if it delegates signing | The holder's KMS, sealed to its hardware where it has a TPM |
 
 - The network KSK is refreshed with every CA pool reshare without
   changing its public key; a KSK rollover is a scheduled change whose DS
   update at the parent zone the maintainers perform.
-- The DNSKEY set is re-signed when gateway seats change; a lapsed
+- The DNSKEY set is re-signed when the gateway pool changes; a lapsed
   gateway's ZSK leaves the set at the next re-signing, within the DNSKEY
   TTL.
 - DNSSEC has no post-quantum algorithm today. This is acceptable because

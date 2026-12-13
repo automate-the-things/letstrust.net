@@ -32,7 +32,7 @@ current stage does not switch on refuses with the typed error
 
 Before stage 0: the genesis ceremony held and published; two sites
 announcing; a log cluster spanning two sites; a co-signer set meeting
-`2t − n > f`; every seat key, and every key of the genesis key set, meets the
+`2t − n > f`; every pool member key, council key and CA member key, and every key of the genesis key set, meets the
 custody rule ([roles.md](roles.md) §4).
 
 Before stage 1:
@@ -52,10 +52,14 @@ Before stage 1:
   ratification, a log sequencer succession, a key-set rotation, a disaster recovery of the
   log, a detected log fork, an anycast failover, a Verifier outage, a peering
   failover drill, a contribution-rule freeze and restore, a P2P cell replica
-  replacement, and the bootstrap hand-over, with the test network's genesis
+  replacement, a network partition and its heal, and the bootstrap hand-over, with the test network's genesis
   setting lower hand-over criteria ([trust-roots.md](trust-roots.md) §3).
-- A directory simulation at tens of thousands of nodes under churn with a
-  stated hostile share; a BGP lab test; an enrolment storm and a load test at
+- A directory simulation of 100,000 nodes on the flat structure under churn
+  with 10 % hostile nodes, and a two-level simulation of 10M nodes with a
+  model extended to 1B before the established tier
+  ([directory.md](directory.md) §8); the log throughput targets of each
+  scale tier met in simulation ([architecture.md](architecture.md) §8d.2);
+  a BGP lab test; an enrolment storm and a load test at
   the first limits, including the capacity-proof write load (row
   `launch-load-tests`), whose measured values are production's genesis input.
 - The node-range tunnel parameters recorded: tunnel protocol, packet size and

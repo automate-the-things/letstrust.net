@@ -221,7 +221,7 @@ The network needs admitted identities, quotas and the contribution rule; the
 owner needs blocks that do not point back to it. Both hold:
 
 - **Anonymous tokens.** The owner requests blinded tokens from the network's
-  token issuer (a seat role), authenticated as itself; the issuer charges the
+  token-issuer pool ([roles.md](roles.md) §5), authenticated as itself; the issuer charges the
   issued volume to the owner's storage obligation under the contribution rule
   and allowance, and signs blind. A token authorises one block for one lease
   term at one provider (§6a); renewal redeems a new token. At write, each
@@ -257,7 +257,12 @@ What remains linkable, stated plainly:
   in the blinded message, so the token's redemption context names that
   provider. A provider refuses a token not bound to it and keeps its own spent set of token digests; a token is spendable once, at
   one provider only. There is no network-wide spent register.
-- **Issuer keys.** Each token-issuer seat publishes its public key for each
+- **Issuer pool.** The token issuers are a pool with threshold
+  `t = ceil(2n/3)` ([roles.md](roles.md) §5). A token is issued by threshold
+  blind signature: at least `t` members each give a blind share and the
+  requesting member combines them, so no single member can mint a token, and no member
+  sees the unblinded token.
+- **Issuer keys.** The pool publishes its threshold public key for each
   epoch as a logged `token-issuer-key` entry. Providers accept only keys in the fold at a
   co-signed checkpoint, so every owner sees the same keys (key consistency)
   and an issuer cannot tag an owner with a key of its own.

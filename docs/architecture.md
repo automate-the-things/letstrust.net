@@ -194,7 +194,7 @@ trust roots ([trust-roots.md](trust-roots.md) §8).
 | Part | Agreement | Mechanism | What stops a malicious participant |
 |---|---|---|---|
 | Directory | None | Owner-signed records with sequence and expiry | Disjoint lookups; IDs from admission certificates; signatures |
-| Log | One global order (per regional log pool, anchored in the global log, at large scale, §8d) | Raft among log nodes; checkpoints co-signed by `t` of `n` co-signers, `t = ceil(2n/3)`, so `2t − n > f` | Co-signature threshold; checkpoint consistency (§8a); only one side of a partition can reach `t` (§8b) |
+| Log | One global order (per regional log pool, anchored in the global log, at large scale, §8d) | Replicated by the log pool; ordered by a sequencer committee of 5 drawn by VRF each term, Raft among its members ([roles.md](roles.md) §9); checkpoints co-signed by `t` of `n` co-signers, `t = ceil(2n/3)`, so `2t − n > f` | Co-signature threshold; checkpoint consistency (§8a); only one side of a partition can reach `t` (§8b) |
 | Ballots, lists, trust roots, balances | None beyond the log | Signed inputs and fixed rules | Anyone recounts |
 | Reputation | None beyond the log | Deterministic rule set | `t` publishers must agree; anyone proves a wrong snapshot |
 | Cells, peer databases | The order of one tenant's writes | Raft among the tenant's replicas on confidential nodes; fencing tokens on failover | Replacement; co-signed checkpoints; fencing |
@@ -209,7 +209,11 @@ co-signed checkpoints of one size with different roots, or a failed
 consistency proof, form a `log-fork` proof that anyone may publish
 ([signed-objects.md](signed-objects.md) §5). An agent shown two inconsistent
 co-signed checkpoints refuses the later one and emits the proof. Each
-co-signer that signed both loses its seat by rule ([roles.md](roles.md) §1).
+co-signer that signed both loses its pool role by rule and is banned from
+every pool permanently ([roles.md](roles.md) §1,
+[reputation.md](reputation.md) §8). Log-pool members verify every entry and
+checkpoint against their full replicas and publish any inconsistency, so the
+co-signers refuse it before it is signed ([roles.md](roles.md) §9).
 
 ## 8b. Partitions and degraded mode
 
@@ -279,7 +283,7 @@ contacts (§8b.4) that answer.
 4. Cells and peer databases resolve by their fencing epochs
    ([peering.md](peering.md) §4); a minority replica's writes made without
    its majority do not exist.
-5. Seat pools apply their failover rules at the first checkpoint after the
+5. Pools apply their failover rules at the first checkpoint after the
    heal ([roles.md](roles.md) §8). A pool that could not reach `t` within the
    governed outage period follows its recovery levels
    ([admission.md](admission.md) §6.8).
@@ -371,7 +375,7 @@ flap at a boundary.
 | 2 | 1M to 100M | One log, batched; archive nodes hold old leaves | Two levels: regional overlays and a global overlay ([directory.md](directory.md) §8) | One pool |
 | 3 | 100M and more | Regional log pools anchored in the global log | Two levels | Regional pools ([admission.md](admission.md) §6.1) |
 
-Every seat pool is sized by its percentage at each epoch
+Every pool is sized by its percentage at each epoch
 ([roles.md](roles.md) §5), so seat counts grow with N in every tier.
 
 ### 8d.2 Log throughput and how the log scales
@@ -476,6 +480,16 @@ page owns the codes of its checks.
 | `clock-skew` | retry | A clock is out of bound | §8c |
 | `timeout` | retry | An operation passed its timeout | §8e |
 | `ca-busy`, `ca-degraded` | retry | The CA pool is full or degraded | [admission.md](admission.md) §6 |
+| `admission-paused` | retry | Admissions under the evidence's trust root, manufacturer or model are paused by an admission alarm | [admission.md](admission.md) §3, [trust-roots.md](trust-roots.md) §5a |
+| `filing-rate` | retry | The filer's dispute filing limit is reached | [disputes.md](disputes.md) §12 |
+| `endorsement-revoked` | denied | An endorsement key or certificate in the chain is on its vendor's revocation list | [admission.md](admission.md) §3, [trust-roots.md](trust-roots.md) §5 |
+| `migration-too-soon`, `migration-operator-mismatch` | denied | A hardware replacement comes inside the migration period, or names a node of another operator | [admission.md](admission.md) §3, [resource-offering.md](resource-offering.md) §3b |
+| `profile-unknown`, `profile-invalid` | fix | The dispersal profile is not registered, or breaks its bounds | [secure-storage.md](secure-storage.md) §2, §3a |
+| `client-not-eligible` | denied | The caller fails the offer's or service's client eligibility | [resource-offering.md](resource-offering.md) §6b, [trusted-services.md](trusted-services.md) |
+| `dispute-window-closed`, `appeal-window-closed`, `appeal-exhausted` | denied | The filing or appeal window has closed, or no appeal is left | [disputes.md](disputes.md) §12 |
+| `filer-below-floor`, `panel-conflict`, `assistant-not-listed` | denied | The filer is below the score floor, a panel member is conflicted, or the assistant is not on the governed list | [disputes.md](disputes.md) §12 |
+| `collector-not-attested`, `witness-disagreement`, `evidence-backdated` | fix | Evidence fails its collection, witness or time check | [disputes.md](disputes.md) §12 |
+| `agent-scope`, `agent-measurement-mismatch` | denied | An agent call exceeds its effective authority, or its unit's measurement differs from its certificate | [agents.md](agents.md) §2, §7 |
 | `stage-not-open` | denied | The launch stage does not switch this on | [launch-stages.md](launch-stages.md) §1 |
 | `wrong-network`, `signature-invalid`, `stale-sequence`, `bad-expiry`, `record-too-large` | fix | The object fails verification | [signed-objects.md](signed-objects.md) §2.1, [directory.md](directory.md) §4 |
 | `signer-not-admitted`, `signer-not-allowed` | denied | The signer may not write this | [directory.md](directory.md) §4 |
@@ -522,7 +536,7 @@ flowchart TB
 | [directory.md](directory.md) | The signed record store, its scale structure and eclipse defence |
 | [claims.md](claims.md) | Claim classes, capability records, Verifier admission, disclosure |
 | [signed-objects.md](signed-objects.md) | Envelope, object types, log entry kinds |
-| [roles.md](roles.md) | Rule and seat roles |
+| [roles.md](roles.md) | Rule roles, pool roles and the council |
 | [modes.md](modes.md) | Local, Hybrid, P2P cells |
 | [ingress.md](ingress.md) | Anycast and referral, the gateway pool, relays |
 | [funded-features.md](funded-features.md) | Proposals to payout |

@@ -88,4 +88,5 @@ three fields as a resource offer, and the same rules apply to it.
   ([resource-offering.md](resource-offering.md) §6d).
 - **Disputes.** Results, quality and terms that a probe cannot measure are
   settled through [disputes.md](disputes.md); a provider appeals an
-  `sla-breach` there too.
+  `sla-breach` there too, within the appeal window
+  ([disputes.md](disputes.md) §3.1, §13).

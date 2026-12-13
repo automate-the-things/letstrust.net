@@ -33,7 +33,7 @@ two-house `dispute` ballot ([funded-features.md](funded-features.md) §7,
    hardware authenticator that proves a person was present. An assistant
    may sort and summarise (§11); it never signs a verdict.
 3. **Independence.** Panels are drawn by a commit-reveal VRF over a
-   co-signed checkpoint, under the same diversity caps as every seat pool,
+   co-signed checkpoint, under the same diversity caps as every pool,
    with conflicts excluded.
 4. **Reputation at risk.** The losing side, a false accuser and a panel
    member whose verdict is overturned each take a reputation penalty. No
@@ -59,10 +59,16 @@ two-house `dispute` ballot ([funded-features.md](funded-features.md) §7,
   ([reputation.md](reputation.md) §3) and file. After the window, the usage
   counts as accepted, and only a `service` filing with new evidence is
   admissible.
-- **Automatic filings.** A probe-proven shortfall against signed service
-  terms below the automatic-filing threshold (§4.2) files a `service`
-  dispute on the consumer's behalf. The consumer may withdraw it within the
-  response window.
+- **Automatic filings.** A measured miss of an offer's or service's
+  service-level terms produces an `sla-breach` entry automatically, with no
+  filing ([resource-offering.md](resource-offering.md) §6c). Beyond that, a
+  probe-proven shortfall against signed service terms below the
+  automatic-filing threshold (§4.2) files a `service` dispute on the
+  consumer's behalf. The consumer may withdraw it within the response
+  window.
+- **Appeal of an `sla-breach`.** The provider appeals an `sla-breach` as a
+  `service` dispute with itself as filer, within the `sla-breach` appeal
+  window (§13).
 - The respondent may answer within the response window with its own
   evidence. Silence is not an admission; the panel decides on what it has.
 
@@ -156,12 +162,15 @@ A `service` panel finds the delivered share, not only "delivered or not".
 - A `service` outcome also records the delivered share in the
   `dispute-outcome`, so usage that was delivered still counts for the
   respondent at that share.
+- A `service` outcome over an epoch that already carries an `sla-breach`
+  entry replaces the automatic reputation effect of that entry instead of
+  adding to it ([resource-offering.md](resource-offering.md) §6c).
 
 ## 5. Panels
 
 ### 5.1 The panel pool
 
-The panel pool is a rule role (proposed for [roles.md](roles.md) §1):
+The panel pool is a rule role ([roles.md](roles.md) §1):
 an account that opts in and meets the rule is in the pool.
 
 | Rule | First value |
@@ -235,7 +244,7 @@ by the next standby. An undeclared conflict found later is panel misconduct
 
 ### 5.4 Diversity caps
 
-The caps of every seat pool apply to a panel, each as a share of the panel
+The caps of every pool apply to a panel, each as a share of the panel
 with at least one seat ([roles.md](roles.md) §7): related group,
 organization and /24 or /48 at most one seat; ASN and country at most the
 greater of their share and two seats; TPM or chip manufacturer of the
@@ -322,7 +331,10 @@ only here: to escalate what a panel cannot decide and to remove.
 | Repeat offender: upheld disputes against the same subject reach the repeat count within the repeat window | Each further penalty is multiplied by the repeat multiplier, and a `delisting` ballot opens automatically |
 | A panel member reaches the removal rule (§10) | The member is removed from the pool; a `complaint` ballot confirms a permanent removal |
 
-- A `complaint` outcome appends a `dispute-outcome`, as today.
+- A `complaint` outcome appends a `dispute-outcome`.
+- **Automatic kinds.** The `complaint` and `delisting` ballots opened here
+  are automatic kinds of [voting.md](voting.md) §8: they need no
+  sponsorship, and both are commit-then-reveal ([voting.md](voting.md) §5).
 - **Human review.** Escalation always ends with people: a panel, a member
   ballot, or the security council. No automatic rule upholds a Severe or
   Critical claim without a panel or ballot.
@@ -421,7 +433,8 @@ and wait for the network to settle them.
 | Parameter | First value |
 |---|---|
 | Dispute window | 48 hours after the event; bounds 24 hours to 7 days |
-| Acceptance window | 72 hours after delivery **[confirm]** |
+| Acceptance window | 72 hours (3 epochs) after delivery **[confirm]**; [resource-offering.md](resource-offering.md) §6d uses the same value |
+| `sla-breach` appeal window | 1 epoch after the entry **[confirm]** |
 | Response window | 72 hours after the filing **[confirm]** |
 | Evidence retention | 1 year, three replicas |
 | Witnesses per evidence, tolerance | 3; 5 seconds from the median |

@@ -23,3 +23,14 @@
 | 14 | DDoS defence layers | Flowchart | [ddos-protection.md](ddos-protection.md) §4 |
 | 15 | Secure storage write and read | Sequence | [secure-storage.md](secure-storage.md) §2 |
 | 16 | Secure storage placement constraint | Flowchart | [secure-storage.md](secure-storage.md) §4 |
+| 17 | The CA pool's issuing groups: hourly rotation, refresh and reshare over time | Gantt | [admission.md](admission.md) §6.3 |
+| 18 | How a device becomes an admitted node, a light node or a gateway client | Flowchart | [light-nodes.md](light-nodes.md) §1 |
+| 19 | Browser gateway parts: browser, extension, gateway pool and sites | Flowchart | [browser-gateway.md](browser-gateway.md) §1 |
+| 20 | Choosing gateways and checking their answers | Sequence | [browser-gateway.md](browser-gateway.md) §3 |
+| 21 | Dispute panel draw | Sequence | [disputes.md](disputes.md) §5.2 |
+| 22 | A dispute from filing through the panel to outcome and appeal | Flowchart | [disputes.md](disputes.md) §6 |
+| 23 | Agent identity and trust inheritance | Flowchart | [agents.md](agents.md) §2 |
+| 24 | Gateway DNS: from a query to a signed answer | Flowchart | [dns.md](dns.md) §4 |
+| 25 | Custom domain proof | Sequence | [dns.md](dns.md) §5.1 |
+| 26 | Organization identity lifecycle | State | [federation.md](federation.md) §2.2 |
+| 27 | Single sign-on across federated organizations | Sequence | [federation.md](federation.md) §5 |

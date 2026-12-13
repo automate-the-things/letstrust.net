@@ -84,7 +84,7 @@ A `federation-agreement` is a signed object between two organizations.
 - Both parties' organization administrators sign it with their account
   keys. Its digest is logged; its body may be private to the parties.
 - An organization may publish an opt-in `org-listing` in the directory
-  ([directory.md](directory.md) §2, proposed kind): its capabilities for
+  ([directory.md](directory.md) §2): its capabilities for
   federation, its requirements of partners (minimum operator score,
   tenure, attestation), and where to send a proposal.
 

@@ -45,7 +45,7 @@
 | A quantum attacker | Forge classical signatures (Ed448, ECDSA, FIDO2) | Forge an admission certificate, whose ML-DSA-87 batch half needs `t` member keys; forge a node identity, whose ML-DSA-87 half is required; forge the genesis anchors (ML-DSA-87 and SLH-DSA) |
 | A thief of one role key | Sign as that role until revoked | Act beyond that role's threshold; sign after the revoking checkpoint |
 | A network attacker | Flood, spoof sources, hijack routes | Impersonate a service; forge a record; make network nodes amplify toward a victim |
-| letstrust.net itself | Run sites, log nodes, Verifiers and seats; propose ballots; hold the five genesis council seats, which count as one party with it until the first council `seat` outcome ([trust-roots.md](trust-roots.md) §5) | Rewrite the log unseen **[confirm]**; change a score or outcome against the recount; add a trust root after the bootstrap phase without a vote |
+| letstrust.net itself | Run sites, log nodes, Verifiers and seats; propose ballots; hold the five genesis council seats, which count as one party with it until the first council `seat` outcome ([trust-roots.md](trust-roots.md) §5) | Rewrite the log unseen: it never holds `t` co-signer seats, because co-signers of other related groups hold more than `n − t` from before stage 1 ([launch-stages.md](launch-stages.md) §2), so a rewrite needs other groups' co-signers; change a score or outcome against the recount; add a trust root after the bootstrap phase without a vote |
 | A compromised security council (3 of 5) | Quarantine roots, suspending nodes | Add trust; keep a quarantine past an unratified ballot |
 
 ## 3. Which page defends what
@@ -85,6 +85,18 @@
 | Rollback of a node's stored state | Agent state rebuilt from the directory and log at a co-signed checkpoint; spent sets and last-seen checkpoint kept in the stack's store with a monotonic counter bound to the attestation report; a Verifier refuses a store older than the staleness bound | [architecture.md](architecture.md) §4, [trust-roots.md](trust-roots.md) §7 |
 | Metadata on the public log | Votes public by design; usage summaries optional (decline earns nothing); exact versions `party` only; the list of what is public in §4 | [reputation.md](reputation.md) §9, [voting.md](voting.md) §9 |
 | Cross-network confusion | Network ID in every signature; disjoint trust roots | [signed-objects.md](signed-objects.md), [trust-roots.md](trust-roots.md) §8 |
+| Sequencer grinding of the draw seed | The seed is a co-signed checkpoint root fixed by time; VRF keys fixed an epoch earlier; the sequencer committee is itself drawn and capped, so a biased seed needs a sequencer majority and the co-signer threshold at once | [roles.md](roles.md) §6, §9 |
+| Pool cartels | Diversity caps per operator, ASN, prefix, country, organization and manufacturer; the cross-role cap; correlated-signing, promotion and concentration alarms | [roles.md](roles.md) §6, §7, §11 |
+| A patient adversary collecting fragments over time | Fragment rotation moves a share of each object's fragments each period, so fragments held over time do not add up | [secure-storage.md](secure-storage.md) §7a |
+| Loss of a region or an ASN | Region and ASN spread at placement: at most `n − k` fragments in any one region, ASN or trust root | [secure-storage.md](secure-storage.md) §4, [resource-offering.md](resource-offering.md) §3 |
+| Silent bit rot | Provider, data-holder and prober scrubs; a `block-corrupt` notice and repair | [secure-storage.md](secure-storage.md) §7b |
+| A provider gaming its SLA during announced maintenance | A capped maintenance allowance, announced at least 1 epoch ahead; breaches computed outside it only within the allowance | [resource-offering.md](resource-offering.md) §6c |
+| False accusations and biased judges | Filer score floor and filing rate; attested evidence; VRF-drawn, capped and conflict-checked panels; appeal; reputation at risk for false filings and panel members | [disputes.md](disputes.md) §5, §7, §9, §10 |
+| Name hijack, DNS reflection | Name controller rule, domain proof by independent checkers, DNSSEC under the CA pool's key; no open resolution | [dns.md](dns.md) §3.1, §5.1, §7 |
+| A lying gateway to a browser | The extension checks records and proofs itself against the checkpoint and asks more than one gateway | [browser-gateway.md](browser-gateway.md) §3 |
+| Agent abuse | Agent authority is the least of its scopes and its account's; measured units; rate limits, audit, automatic suspension and revocation | [agents.md](agents.md) §2, §8, §9, §10 |
+| Unattested Sybils through light nodes | Light identities certified by hardware-authenticator accounts, puzzles, the `light` tier, penalties; never admitted, never in a pool | [light-nodes.md](light-nodes.md) §3, §4, §5 |
+| Organization concentration | The organization cap counts every group linked to one organization | [federation.md](federation.md) §2.3, [roles.md](roles.md) §7 |
 
 ## 4. Out of scope
 

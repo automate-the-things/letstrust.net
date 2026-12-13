@@ -156,6 +156,10 @@ stateDiagram-v2
   commitment. An unrevealed commitment counts as no vote, for quorum too.
   Nobody sees a running tally, so late voters cannot follow the crowd, and
   every vote is public once revealed, so anyone still recounts.
+- **Partitions.** A vote queued on the minority side of a partition counts
+  only if it is logged before the ballot closes
+  ([architecture.md](architecture.md) §8b.2); a vote logged after the
+  closing checkpoint is refused like any late vote.
 - A vote outside the period, from outside the electorate, on an option not
   in the ballot, or with a bad signature is refused by the log appender and,
   if present anyway, ignored by every tally.
@@ -261,7 +265,9 @@ new major is retired.
   `measurement-quarantine-ratify`, opened by a `measurement-quarantine`;
   `pool-change-ratify`, opened by an `emergency-pool`;
   `complaint` and `delisting`, when opened by a dispute escalation or a
-  Severe outcome ([disputes.md](disputes.md) §4, §8);
+  Severe outcome ([disputes.md](disputes.md) §4, §8); `delisting`, when a
+  repeat offender's upheld disputes reach the repeat count
+  ([disputes.md](disputes.md) §8);
   `acceptance-objection`, opened by an `acceptance`; `dispute`, opened by an
   `acceptance-objection` outcome that blocks, or by the developer's filing
   against a `delivery-refusal` within the dispute window

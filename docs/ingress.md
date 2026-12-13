@@ -16,8 +16,8 @@
   session and the log's Raft traffic. Directory traffic runs between directory
   nodes at the endpoints in their `node-record`.
 - Gateways serve the authoritative, DNSSEC-signed zone for the names recorded
-  by `network-environments`. No client trusts a DNS answer for identity; every
-  service authenticates under the network CA.
+  by `network-environments` ([dns.md](dns.md)). No client trusts a DNS
+  answer for identity; every service authenticates under the network CA.
 - At stages 0 to 2 only letstrust.net's sites announce; operators announcing
   the prefix waits for a routing-registry and legal review.
 
@@ -38,7 +38,7 @@ starts again.
 - **Referral key.** The referral key is certified by the network CA with a
   gateway-seat attribute and an expiry no later than the gateway's current
   `announce-permit`. A referral carries that certificate. The client checks
-  the chain to the network CA and the network ID, so a lapsed seat's key stops
+  the chain to the network CA and the network ID, so a lapsed member's key stops
   verifying when its certificate expires.
 - **Which sites.** A gateway refers only to sites whose health passes,
   preferring its own. It never refers to a site under delisting or suspension
@@ -59,9 +59,9 @@ held. The network issues permits to active members of the gateway pool
 `pool-roster` ([roles.md](roles.md) §6) in the fold at a co-signed
 checkpoint, and names the gateway node, that checkpoint and the gateway's
 steering weight (§7). Its expiry is a
-governed parameter (first value one hour); a gateway whose seat holds renews
+governed parameter (first value one hour); a gateway whose pool membership holds renews
 it on request. `gatewayd` verifies a permit against the publisher set at the
-named checkpoint, so a removed seat gets no new permit and its last one
+named checkpoint, so a removed member gets no new permit and its last one
 expires within the permit lifetime.
 
 | Rule | Behaviour |
@@ -79,7 +79,7 @@ expires within the permit lifetime.
 - Route origin authorisations with exact maximum lengths for every announced
   prefix.
 - A route origin authorisation for a gateway operator's origin is created
-  when its seat is granted and revoked when the seat lapses; the runbook is
+  when it joins the gateway pool and revoked when its membership lapses; the runbook is
   part of `network-operations`.
 - A hijacker can drop traffic but not impersonate a service: every service
   authenticates with a network CA certificate.
@@ -93,7 +93,8 @@ expires within the permit lifetime.
 
 Two paths: the anycast address, and a signed `site-list` shipped in every
 network-agent image and refreshed from the directory. A client uses the list
-when anycast fails.
+when anycast fails. Either path leads to gateways of the regional gateway
+pools (§7).
 
 A `site-list` carries the chain of `key-set-change` objects from the genesis
 key set to its signer, so a client verifies it from the key set in its image.
@@ -122,14 +123,14 @@ A node that has neither a public address nor a tunnel is reached by relay
   hole-punching support in the library in use]**.
 - A relay serves at most a governed number of reservations and bytes per
   reservation per hour; reservations are refused with `quota-exceeded` past
-  either. Relaying never needs a seat: a relay is a node holding the
+  either. Relaying needs no pool membership: a relay is a node holding the
   Network host rule role ([roles.md](roles.md) §1).
-- A relayed node holds no seat whose duty needs inbound first contact
-  (gateway) and is not a cell host.
+- A relayed node holds no pool role whose duty needs inbound first
+  contact (gateway) and is not a cell host.
 
 ## 7. Gateway pool
 
-The gateways are a seat pool sized by percentage per region, with the pool
+The gateways are a pool sized by percentage per region, with the pool
 values, caps and failover of [roles.md](roles.md) §5, §7, §8 and §10. The
 pool grows with the network.
 
@@ -150,6 +151,8 @@ pool grows with the network.
   gets a lower weight at its next permit, and sites lengthen the AS path of
   an overweight announcement **[confirm: AS-path prepending as a steering
   tool]**.
+- **Browsers.** The gateway pool also serves the browser gateway's API
+  ([browser-gateway.md](browser-gateway.md) §2).
 
 ## 8. Forwarding probes
 

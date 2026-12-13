@@ -16,7 +16,7 @@ payload opaque, so a new record kind needs no directory upgrade.
 
 | Kind | Owner (signer) | Name | Holds | Maximum lifetime |
 |---|---|---|---|---|
-| `node-record` | The node | Fixed | The node's listed endpoints, its admission certificate digest, its current capability record digest, the roles it holds (for example `index`) | 1 day |
+| `node-record` | The node | Fixed | The node's listed endpoints, its admission certificate digest, its current capability record digest, the roles it holds (for example `index`), its `region` and `asn` | 1 day |
 | `resource-record` | The operator | Per node | Statements: capacity, site, jurisdiction, custody class | 7 days |
 | `service-record` | The publishing tenant or operator | Service name | A service endpoint, the publisher's statements, the serving nodes | 1 day |
 | `capability-record` | The Verifier | Per node | Attested attributes ([claims.md](claims.md) §3) | Its attestation result's validity |
@@ -26,6 +26,9 @@ payload opaque, so a new record kind needs no directory upgrade.
 | `cell-location` | The tenant account key, used inside the cell | Fixed per tenant | The cell's current replica nodes and membership sequence | 1 day |
 | `site-list` | The current key set **[confirm]** | Fixed | Site unicast addresses for bootstrap | 30 days |
 | `home-region` | The owner | Fixed | The owner's home region, in the two-level structure only (§8) | 7 days |
+| `dns-record` | The name's controller ([dns.md](dns.md) §3) | DNS name and type | One DNS record set | The record lifetime of [dns.md](dns.md) §8 |
+| `agent-listing` | The agent | Fixed per agent | Certificate digest, capability tags, interfaces, accepted rate limits, terms reference ([agents.md](agents.md) §4) | Its agent certificate's validity, at most 7 days |
+| `org-listing` | The organization's administrator | Fixed per organization | Federation capabilities, partner requirements, where to send a proposal ([federation.md](federation.md) §3) | 7 days |
 
 The lifetimes are first values of governed parameters.
 
@@ -47,10 +50,30 @@ The lifetimes are first values of governed parameters.
 - The `k` replicas of a record span at least 3 ASNs. When the `k` closest
   nodes do not, the record is also stored on the next closest nodes until
   they do.
+- Records carry the `region` and `asn` of the node that stores or serves
+  them, so the spread rules below are checked from the records.
+
+### 3.2 Network state copies
+
+Network state is kept in more copies than `k` by class:
+
+| State | Copies | Consistency | Region spread |
+|---|---|---|---|
+| Certificate and pool state | 7 **[confirm]** | Linearizable | At least 3 regions, at least 1 replica synchronous in a remote region **[confirm]** |
+| Node records, score snapshots, threshold key ceremony state, partition state | 5 **[confirm]** | Strong (quorum) | At least 3 regions **[confirm]** |
+| Routing and contact records | 3 **[confirm]** | Eventual | At least 2 regions |
+| Offer and service records | 3 **[confirm]** | Eventual, highest sequence wins | At least 2 regions |
+
+- **Corruption checks.** Directory and log nodes check stored records
+  against their Merkle roots hourly, check index checksums daily, check the
+  log hash chain continuously, and verify a snapshot on restore
+  **[confirm]**.
+- **Recovery order.** Re-fetch from replicas; then restore a snapshot and
+  replay the log; then fail over to another region.
 
 ### 3.1 Routing-table diversity
 
-The diversity caps of the seat pools ([roles.md](roles.md) §7) apply,
+The diversity caps of the pools ([roles.md](roles.md) §7) apply,
 scaled, to every routing bucket and to the whole routing table. Each cap is
 a share of the bucket's `k` contacts, and allows at least 1 contact.
 
@@ -128,8 +151,8 @@ A new node finds the directory through the anycast address, then the signed
 site list. Neither names a node chosen by the newcomer.
 
 The bootstrap answer is a set of directory contacts sampled from the
-checkpoint by a verifiable function over admitted directory nodes, with at
-most one contact per operator. The newcomer checks each contact's admission
+checkpoint by a verifiable function over admitted directory nodes, under
+the routing caps of §3.1 ([roles.md](roles.md) §7). The newcomer checks each contact's admission
 and also contacts a site from the signed site list before trusting its
 routing table.
 
