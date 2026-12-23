@@ -6,7 +6,7 @@ The idea is that a consumer can find a service by what is proven about it, and c
 
 ## Status
 
-The project is in design. This branch holds only this file: there is no code to build, no release, and no network to join.
+The project is in design. This branch holds this file, the CI workflow and the check scripts it runs. There is no product code to build, no release, and no network to join.
 
 ## What it will do
 
