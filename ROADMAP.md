@@ -25,6 +25,7 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 ### Phase 0: Foundation
 
 - **design-pages** — the network's design pages in this repository's docs/ — [#11](https://github.com/automate-the-things/letstrust.net/issues/11) — blocked: p2p-docs-pointer
+- **docs-match-main** — the documentation says what main does today — [#72](https://github.com/automate-the-things/letstrust.net/issues/72)
 - **network-environments** — test and production networks and the DNS names, decided by the owner with the maintainers — [#12](https://github.com/automate-the-things/letstrust.net/issues/12) — Dev complete, externally blocked: the owner's decision on networks and DNS names
 - **signed-objects** — the signed envelope, schemas and object types — [#34](https://github.com/automate-the-things/letstrust.net/issues/34) — blocked: sdk-signed-envelopes
 - **network-genesis** — the genesis document and its ceremony — [#35](https://github.com/automate-the-things/letstrust.net/issues/35) — blocked: signed-objects, sdk-signed-envelopes, sdk-threshold-ca, frost-threshold-ca, ca-merkle-batch, slh-dsa-suite
