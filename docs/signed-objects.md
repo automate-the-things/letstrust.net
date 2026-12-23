@@ -13,7 +13,7 @@
   keys (ML-DSA-87) and the pool threshold `t` ([admission.md](admission.md)
   §6.1), whose first DKG and rotation certificates are the first
   `ca-ceremony` entries; the bootstrap holders of every pool (log node,
-  co-signer with the co-signer threshold, Verifier, gateway, token issuer;
+  co-signer with the co-signer threshold, Verifier, gateway, token issuer, publisher;
   [launch-stages.md](launch-stages.md) §4), and the five security council seats held by
   letstrust.net's named custodians, [trust-roots.md](trust-roots.md) §5); the
   seeded trust-root set ([trust-roots.md](trust-roots.md) §2); the first

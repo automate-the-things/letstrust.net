@@ -270,7 +270,7 @@ here may be admitted again only on a different hardware root **[confirm]**.
   each naming a VRF-drawn membership and ratified afterwards by a
   `pool-change-ratify` ballot ([voting.md](voting.md) §8) **[confirm]**.
 - A bootstrap outcome that needs the countersignature and has none under a
-  checkpoint within the governed countersignature window after closing has
+  checkpoint within the governed countersignature window after it counts has
   no effect; its ballot ends Failed ([voting.md](voting.md) §4).
 
 ## 11. First values
@@ -284,7 +284,7 @@ criteria only by `ballot-kind-change`, §3), and part of the
 | Bootstrap criteria, production | 25 entries; no related group above 10 %; three jurisdictions |
 | Bootstrap criteria, test network | 5 entries; no related group above 34 %; one jurisdiction |
 | Genesis key set | 5 custodians, threshold 3 |
-| Genesis countersignature window | 7 days after the closing checkpoint |
+| Genesis countersignature window | 7 days after the outcome counts |
 | Security council | 5 seats, 3 signatures to quarantine; 3 unratified quarantines lose a seat |
 | `quarantine-ratify` | 7 days; quorum 10 % and 5 voters |
 | `trust-root-change` sponsorships | 10, from other related groups |

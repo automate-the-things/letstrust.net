@@ -55,7 +55,9 @@ The lifetimes are first values of governed parameters.
 
 ### 3.2 Network state copies
 
-Network state is kept in more copies than `k` by class:
+The table gives the minimum copies of network state by class. A record kind
+of §2 is stored on `k` nodes, more than its class needs; the consistency and
+region spread of its class still apply.
 
 | State | Copies | Consistency | Region spread |
 |---|---|---|---|
