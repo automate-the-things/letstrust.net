@@ -1,12 +1,12 @@
 # letstrust.net roadmap
 
-> **Status: REFERENCE** · Scope: the whole repository · Last verified: 2026-12-10
+> **Status: REFERENCE** · Scope: the whole repository · Last verified: 2026-12-23
 > [docs/SPEC.md](docs/SPEC.md) specifies what this file orders; the two agree feature for feature.
 
 ## Mission
 
 The free P2P tier of the trusted platform: a network of attested hosting providers and services.
-This repository holds the network: its code, built on the trusted platform's SDK, its design pages, its operation, its onboarding guides and its public site.
+This repository is the home of the network: its code, to be built on the trusted platform's SDK, its design pages, its operation, its onboarding guides and its public site.
 
 ## Milestones
 
@@ -16,6 +16,9 @@ This repository holds the network: its code, built on the trusted platform's SDK
 
 ## Now
 
+- **design-pages** — the network's design pages in this repository's docs/ — [#11](https://github.com/automate-the-things/letstrust.net/issues/11) — blocked: p2p-docs-pointer
+- **docs-match-main** — the documentation says what main does today — [#72](https://github.com/automate-the-things/letstrust.net/issues/72)
+
 ## Next
 
 ## Later
@@ -24,8 +27,6 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 
 ### Phase 0: Foundation
 
-- **design-pages** — the network's design pages in this repository's docs/ — [#11](https://github.com/automate-the-things/letstrust.net/issues/11) — blocked: p2p-docs-pointer
-- **docs-match-main** — the documentation says what main does today — [#72](https://github.com/automate-the-things/letstrust.net/issues/72)
 - **network-environments** — test and production networks and the DNS names, decided by the owner with the maintainers — [#12](https://github.com/automate-the-things/letstrust.net/issues/12) — Dev complete, externally blocked: the owner's decision on networks and DNS names
 - **signed-objects** — the signed envelope, schemas and object types — [#34](https://github.com/automate-the-things/letstrust.net/issues/34) — blocked: sdk-signed-envelopes
 - **network-genesis** — the genesis document and its ceremony — [#35](https://github.com/automate-the-things/letstrust.net/issues/35) — blocked: signed-objects, sdk-signed-envelopes, sdk-threshold-ca, frost-threshold-ca, ca-merkle-batch, slh-dsa-suite
