@@ -4,7 +4,7 @@ letstrust.net is the free peer-to-peer tier of the trusted platform: a planned n
 
 The idea is that a consumer can find a service by what is proven about it, and can run a workload on confidential hardware without having to trust the provider. The network has no token, no coin and no blockchain ledger.
 
-## State
+## Status
 
 The project is in design. This branch holds only this file: there is no code to build, no release, and no network to join.
 
@@ -18,7 +18,7 @@ What a node only says about itself is shown as a statement, never as proof.
 
 The network is a separate project built on the trusted platform. It uses the platform only through its SDK.
 
-## Where its documents are
+## Documentation
 
 - **Design, specification and roadmap:** [pull request #69](https://github.com/automate-the-things/letstrust.net/pull/69). It is not approved yet and can change. The documents move to `docs/` and `ROADMAP.md` on this branch when it merges.
 - **Planned work:** the [open issues](https://github.com/automate-the-things/letstrust.net/issues), one for each planned feature that has been filed.
