@@ -20,5 +20,5 @@ The network is a separate project built on the trusted platform. It uses the pla
 
 ## Where its documents are
 
-- **Design, specification and roadmap:** [pull request #69](https://github.com/automate-the-things/letstrust.net/pull/69), a draft. It is not approved and can change. The documents move to `docs/` and `ROADMAP.md` on this branch when it merges.
+- **Design, specification and roadmap:** [pull request #69](https://github.com/automate-the-things/letstrust.net/pull/69). It is not approved yet and can change. The documents move to `docs/` and `ROADMAP.md` on this branch when it merges.
 - **Planned work:** the [open issues](https://github.com/automate-the-things/letstrust.net/issues), one for each planned feature that has been filed.
