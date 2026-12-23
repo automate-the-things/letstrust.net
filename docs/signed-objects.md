@@ -192,7 +192,7 @@ is after it.
 | `task-result` | The agent | Parties | [agents.md](agents.md) §6 |
 | `agent-listing` | The agent, with the `standard` scope | Directory | [agents.md](agents.md) §4 |
 | `dns-record` | The name's controller | Directory | [dns.md](dns.md) §3 |
-| `domain-ownership` | Each publisher, from at least three checkers' reports; counts at the publisher threshold | Log | [dns.md](dns.md) §5.1 |
+| `domain-ownership` | Each publisher, from at least three checkers' reports or the parent controller's signed grant; states a current or an ended ownership; counts at the publisher threshold | Log | [dns.md](dns.md) §5.1 |
 | `org-identity` | Each publisher, from the checkers' reports; counts at the publisher threshold | Log | [federation.md](federation.md) §2.1 |
 | `org-link`, `org-unlink` | An organization administrator and the account | Log | [federation.md](federation.md) §2.1 |
 | `federation-agreement` | Both organizations' administrators, with their account keys | Parties; digest logged | [federation.md](federation.md) §3 |

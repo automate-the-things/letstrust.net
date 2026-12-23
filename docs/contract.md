@@ -38,7 +38,7 @@
 | 28 | Key-value and document storage in the system tenant | The agent's state | go-qrdb | Exists (`kv`, `db`) | — |
 | 29 | Pre-authentication rate limits on a plugin's listener, and a runtime verb that tightens a source or prefix limit until an expiry and changes the Retry threshold without restart; an adaptive Argon2id client puzzle on any listener path with its level by load and score; a per-source score hook that shapes the limit; handshake and idle timeouts; a nonce cache that never evicts a live nonce | First contact, attack signals, per-source scores, replay window | go-qrdb, exposed by the platform | Below (puzzle, score hook, timeouts and nonce cache missing) | gtp `sdk-quic-transport` (`plugin-listener-rate-limit` merged into it), `sdk-client-puzzle`, `sdk-source-score` |
 | 30 | Hybrid post-quantum QUIC listener and dialer, Retry and 0-RTT controls, configurable timeouts per call kind | Every network protocol; the timeouts table | go-quicraft, exposed by the platform | Below (key exchange shipped; per-call timeouts missing) | gtp `sdk-quic-transport` |
-| 31 | Anycast origination with health, verdict and permit; hysteresis; floor | Ingress | go-trusted-platform | Missing | gtp `anycast-origination` |
+| 31 | Anycast origination with health, verdict and permit; hysteresis; floor | Ingress | go-trusted-platform | Below (shipped in the platform) | gtp `anycast-origination` |
 | 32 | Manifest endpoint and manifest service; a terms document served by digest; a registered health operation for probes | Probes, listings, posture search, terms in force, service-level probes | go-trusted-platform | Below (drafted; terms by digest and health operation missing) | gtp `sdk-manifest-endpoint` |
 | 33 | Cloud placement facts as `endorsed` claims | Cloud nodes' capability records | go-trusted-platform, go-xkms | Below (drafted) | gtp `sdk-attestation-appraisal` |
 | 34 | OpenTofu provider for platform nodes | Provider onboarding | terraform-provider-trustedplatform | Below (drafted) | — (not an SDK call; consumed by operators) |
@@ -65,13 +65,14 @@
 | 55 | QUIC hole punching, relayed connections with end-to-end encryption, and connection migration | Nodes behind NAT, relays | go-quicraft, exposed by the platform | Missing | gtp `sdk-quic-relay` |
 | 56 | Broadcast (gossip) with fan-out, hop limit and de-duplication by digest | Checkpoints, quarantines, revocations, `withdrawal-notice` | go-trusted-platform | Missing | gtp `sdk-broadcast` |
 | 57 | A typed error envelope (code, class, retry-after, checkpoint) on every platform RPC, with a caller-registered code table | Typed errors | go-trusted-platform | Missing | gtp `sdk-typed-errors` |
-| 58 | Authoritative DNS server on a plugin listener, serving a zone from a caller-supplied record source, with online DNSSEC signing and response-size limits per unvalidated source | Gateway DNS, node names, custom domains | go-trusted-platform | Missing | gtp `authoritative-dns` |
+| 58 | Authoritative DNS server on a plugin listener, serving a zone from a caller-supplied record source, with online DNSSEC signing and response-size limits per unvalidated source | Gateway DNS, node names, custom domains | go-quicbaas (`dns`; the listener from `plugin-ingress`) | Below | gtp `authoritative-dns` (a re-export, no second server or signer) |
 | 59 | FROST(Ed448, SHAKE256) threshold signing of a DNSSEC key set (algorithm 16), producing an RRSIG over a DNSKEY RRset | The network zone's KSK held by the CA pool | go-xkms | Missing | go-xkms `frost-dnssec-ksk` |
 | 60 | HTTPS and WebSocket front end on a plugin listener with per-class rate limits, TLS 1.3 hybrid key exchange, and a WebAuthn ceremony relay | Browser gateway | go-trusted-platform | Missing | gtp `sdk-web-gateway` |
 | 61 | MCP server transport (JSON-RPC 2.0 over stdio and Streamable HTTP) inside a plugin unit, with a caller-supplied authenticator per session | The network agent's MCP interface | go-quicbaas (plugin host) | Missing | gtp `plugin-host-for-agent` (amended: MCP transport) |
 | 62 | OpenID Connect and SAML 2.0 relying-party verification against caller-given issuer sets | Federated sign-on for organization services | go-xkms, go-trusted-platform | Missing (to be checked against `iam`) | gtp `sdk-federated-sso` |
+| 63 | Domain proof by a DNS record, and a validating resolver that requires DNSSEC and takes named keys and a validation policy | Custom domains, organization identity, resolvers that trust the network zone's key | go-xkms (`domain-proof`, `validating-resolver`) | Below | gtp `sdk-domain-proof` |
 
-Totals of 62: 3 exist, 3 partly (one of them partly below), 21 below (eight with a missing part), 35 missing.
+Totals of 63: 3 exist, 3 partly (one of them partly below), 24 below (eight with a missing part), 33 missing.
 
 ## Rules
 

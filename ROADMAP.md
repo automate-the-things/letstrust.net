@@ -147,7 +147,7 @@ Rows run in build-order phases; rows inside a phase run in parallel once what th
 - **anycast-ingress** — the network's anycast entry on the platform's origination feature — [#30](https://github.com/automate-the-things/letstrust.net/issues/30) — blocked: anycast-origination, roles, site-referral, network-environments, gateway-pool
 - **node-relay** — nodes behind NAT reached by hole punching or relays — no issue yet — blocked: transport-paths, sdk-quic-relay
 - **gateway-dns** — authoritative DNS for the network zone on the anycast address — no issue yet — blocked: anycast-ingress, dns-records, reflection-guard, authoritative-dns
-- **custom-domains** — the domain proof and delegation — no issue yet — blocked: gateway-dns, probes
+- **custom-domains** — the domain proof and delegation — no issue yet — blocked: gateway-dns, probes, sdk-domain-proof
 - **dns-signing** — DNSSEC under a threshold KSK held by the CA pool — no issue yet — blocked: gateway-dns, network-ca, frost-dnssec-ksk
 - **browser-gateway** — the HTTPS and WebSocket API on gateway pool members — no issue yet — blocked: anycast-ingress, site-referral, network-search, sdk-webauthn-assertion, sdk-web-gateway
 - **client-rate-limits** — rate limits per client class on the gateway API and native clients — no issue yet — blocked: browser-gateway, load-shedding, identity-quotas

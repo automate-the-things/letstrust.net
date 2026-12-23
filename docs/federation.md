@@ -25,7 +25,7 @@
 | Administrators | Accounts that may sign for the organization |
 | Linked accounts and related groups | Each link signed by an organization administrator and by the account |
 | Display name | A statement; never used for any decision |
-| Expiry | The organization proof lifetime |
+| State | Holds while the proof's periodic re-check passes ([dns.md](dns.md) §5.2) |
 
 The `org-identity` object is appended by the publishers at their
 threshold, from the checkers' reports, like a `domain-ownership`. Links
@@ -38,10 +38,10 @@ stateDiagram-v2
   [*] --> Pending: proof requested
   Pending --> Active: 3 of 5 checkers match
   Pending --> Rejected: proof fails after retries
-  Active --> Active: renewed by a new proof before expiry
-  Active --> Suspended: affiliation or naming dispute upheld, or proof fails at renewal
+  Active --> Active: periodic re-check passes
+  Active --> Suspended: affiliation or naming dispute upheld, or the re-check fails after its retries
   Suspended --> Active: proof restored or appeal reverses
-  Active --> Lapsed: expiry without renewal
+  Active --> Lapsed: withdrawn, or another organization proves the domain
   Suspended --> Terminated: grace ends without restoration
   Lapsed --> [*]
   Terminated --> [*]
@@ -165,8 +165,7 @@ the `network-genesis` input. Values marked **[confirm]** are proposed here.
 
 | Parameter | First value |
 |---|---|
-| Organization proof | As the domain proof ([dns.md](dns.md) §8): 5 checkers, 3 must match, 24-hour challenge, 3 retries every 4 hours |
-| Organization proof lifetime | 90 days |
+| Organization proof | As the domain proof ([dns.md](dns.md) §8): 5 checkers, 3 must match, 24-hour challenge, 3 retries every 4 hours, the same re-check interval |
 | Suspension grace before termination | 30 days **[confirm]** |
 | Cap memory period | One membership epoch after lapse **[confirm]** |
 | Organization cap | ≤ 5 % of each pool, at least 1 seat ([roles.md](roles.md) §7) |
