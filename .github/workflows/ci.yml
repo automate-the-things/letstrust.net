@@ -1,0 +1,77 @@
+# CI for letstrust.net, a documentation repository: the `CI Gate` check that
+# the `main` ruleset requires, on a GitHub-hosted runner.
+#
+# The gate, in order:
+#   - Every markdown link resolves (scripts/check-doc-links.py). A link into
+#     another repository is written as `<repo>/path` in backticks, never
+#     linked.
+#   - The public-content check's own tests pass, then the check itself:
+#     scripts/public-content-check.py refuses internal host names, addresses,
+#     AS numbers and prefixes in every tracked file, since this repository
+#     becomes the network's public site.
+#   - No credential shapes in tracked files.
+# It needs no secret and only reads the repository. A push to main runs the
+# gate too, so main's tip carries a CI Gate result.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  # The ruleset has no merge queue today; with one, the required check must
+  # also report on the queue's build of each PR.
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Every markdown link resolves
+        run: python3 -I scripts/check-doc-links.py .
+
+      - name: The public-content check's tests
+        run: python3 -I scripts/testdata/public-content-check-tests.py
+
+      - name: No internal hosts, addresses, AS numbers or prefixes
+        run: python3 -I scripts/public-content-check.py
+
+      # Only the shapes that are credentials by construction, so the scan needs
+      # no baseline.
+      - name: No credentials in tracked files
+        run: |
+          set -e
+          status=0
+          check() { # pattern name
+            while IFS=: read -r file line; do
+              [ -n "$file" ] || continue
+              echo "::error::$file:$line: $2"
+              status=1
+            done < <(git grep -nIE "$1" -- . 2>/dev/null | cut -d: -f1,2)
+          }
+          check '-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----' 'private key'
+          check 'sk-ant-oat01-[A-Za-z0-9_-]{20,}' 'Anthropic token'
+          check '\bAKIA[0-9A-Z]{16}\b' 'AWS access key id'
+          check '\bgh[pousr]_[A-Za-z0-9]{36,}\b' 'GitHub token'
+          check '://[^/[:space:]:@]*:[0-9a-fA-F]{32,}@' 'credential in a URL'
+          if [ "$status" -ne 0 ]; then
+            echo "A credential in a tracked file is published the moment it is pushed, and"
+            echo "redacting it later does not remove it from history -- it has to be rotated."
+            exit 1
+          fi
+          echo "secret scan: no credentials found in tracked files"
