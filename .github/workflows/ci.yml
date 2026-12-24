@@ -1,5 +1,5 @@
-# CI for letstrust.net, a documentation repository: the `CI Gate` check that
-# the `main` ruleset requires, on a GitHub-hosted runner.
+# CI for letstrust.net: the `CI Gate` check that the `main` ruleset requires,
+# on a GitHub-hosted runner.
 #
 # The gate, in order:
 #   - Every markdown link resolves (scripts/check-doc-links.py). A link into
@@ -10,6 +10,12 @@
 #     AS numbers and prefixes in every tracked file, since this repository
 #     becomes the network's public site.
 #   - No credential shapes in tracked files.
+#   - The network's Go code (the root module), with the Go of go.mod: gofmt,
+#     go vet, the stack-import guard, the unit tests with the race detector,
+#     and each fuzz target for a short, bounded run. The guard fails the gate
+#     when the network imports a stack module other than
+#     go-trusted-platform/sdk/go, by an import in its own packages (tests
+#     included) or a direct requirement in go.mod (docs/contract.md, Rules).
 # It needs no secret and only reads the repository. A push to main runs the
 # gate too, so main's tip carries a CI Gate result.
 name: CI
@@ -35,7 +41,7 @@ jobs:
   gate:
     name: CI Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -83,3 +89,50 @@ jobs:
             exit 1
           fi
           echo "secret scan: no credentials found in tracked files"
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Go code is gofmt-formatted
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::not gofmt-formatted: $unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      # The network reaches the stack only through the platform SDK's named
+      # re-export set. Any other stack module imported by this module's
+      # packages or tests, or required directly in go.mod, fails the gate.
+      # The SDK's own dependencies are its business, so indirect
+      # requirements are not checked.
+      - name: Only the platform SDK among stack modules
+        run: |
+          stack='(^|/)(go-trusted-platform|go-quicbaas|go-xkms|go-qrdb|go-quicraft|go-objstore|go-blockstore|go-frost)(/|$)'
+          sdk='(^|/)go-trusted-platform/sdk/go(/|$)'
+          found=$( { go list -f '{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}{{"\n"}}{{join .XTestImports "\n"}}' ./...
+                     go list -m -f '{{if not (or .Main .Indirect)}}{{.Path}}{{end}}' all; } \
+            | grep -E "$stack" | grep -Ev "$sdk" | sort -u || true)
+          if [ -n "$found" ]; then
+            echo "::error::stack modules other than go-trusted-platform/sdk/go: $found"
+            exit 1
+          fi
+
+      - name: Unit tests with the race detector
+        run: go test -race -count=1 ./...
+
+      # Minimisation of a new interesting input is bounded too, so a target
+      # cannot stall the job past its fuzz time.
+      - name: Each fuzz target, 30 seconds
+        run: |
+          set -e
+          for pkg in $(go list ./...); do
+            for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
+              go test -run '^$' -fuzz "^${target}\$" -fuzztime 30s -fuzzminimizetime 10s "$pkg"
+            done
+          done
