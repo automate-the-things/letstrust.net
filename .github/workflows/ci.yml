@@ -58,11 +58,19 @@ jobs:
           set -e
           status=0
           check() { # pattern name
-            while IFS=: read -r file line; do
+            # -e: a pattern may start with a dash. git grep exits 1 for no
+            # match; anything above that is an error, never a clean result.
+            local found rc=0
+            found=$(git grep -nIE -e "$1" -- .) || rc=$?
+            if [ "$rc" -gt 1 ]; then
+              echo "::error::git grep exited $rc on the pattern for: $2"
+              exit 1
+            fi
+            while IFS=: read -r file line _; do
               [ -n "$file" ] || continue
               echo "::error::$file:$line: $2"
               status=1
-            done < <(git grep -nIE "$1" -- . 2>/dev/null | cut -d: -f1,2)
+            done <<< "$found"
           }
           check '-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----' 'private key'
           check 'sk-ant-oat01-[A-Za-z0-9_-]{20,}' 'Anthropic token'
