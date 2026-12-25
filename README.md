@@ -76,4 +76,4 @@ The [architecture](docs/architecture.md) covers the whole system on one page. Th
 letstrust.net is dual-licensed:
 
 1. **GNU Affero General Public License v3.0 (AGPL-3.0)** - [LICENSE](LICENSE)
-2. **Commercial License** - Contact licensing@automatethethings.com
+2. **Commercial License** - [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)
