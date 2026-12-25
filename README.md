@@ -1,45 +1,69 @@
 # letstrust.net
 
-letstrust.net is a peer-to-peer network for sharing storage, compute, GPUs and bandwidth with people you have no reason to trust. A machine that hosts for others has to prove what hardware and software it runs. On confidential hosts, not even the machine's owner can read your workload's memory. The network is the free tier of the trusted platform.
+letstrust.net is a free peer-to-peer network that joins privately owned sites into one cloud. Each member runs the trusted platform on their own hardware, and that site is an isolated cell: a small data center with its own keys, users and rules. Members run workloads on each other's machines and publish services that anyone on the network can find in its registry.
 
-It is still being designed. There is no release yet and nothing to join.
+Every machine that hosts for others proves what it is running before it gets any work. On a confidential host, the memory your workload uses is encrypted, and the person who owns the machine can't read it.
 
-## Trusted and confidential hosts
+The network is still being designed. You can read the whole design here, but there is no release to install yet.
 
-The network supports trusted computing and confidential computing, and you choose which one a workload needs.
+## Why run a workload here
+
+With a commercial cloud, one company owns the machines, sets the prices and decides who can stay. Most of what happens on the host you take on its word. On letstrust.net:
+
+- You check the host yourself. Its hardware signs evidence of the firmware, kernel and software it started, your own verifier compares that with your policy, and your keys are released only if it passes.
+- You can leave. Your site runs the same platform as everyone else's, so a workload can move to another member or back to your own hardware.
+- No single company can switch it off. The machines belong to independent members in different places, and the members vote on the network's rules.
+- What you own can pay your way. Idle disks, processors, GPUs and bandwidth earn you the use of someone else's, and you can sell premium services to other members.
+
+## Trusted and confidential computing
+
+Encryption usually protects data on disk and on the wire. While a program is using the data, it sits in memory where whoever controls the machine can read it. Confidential computing encrypts that memory too. Trusted computing proves which software a machine started, so a tampered host is found before it gets your work.
+
+You choose which one a workload needs:
 
 | | Trusted host | Confidential host |
 |---|---|---|
 | Hardware | TPM 2.0, or DICE on small devices | AMD SEV-SNP, Intel TDX or Arm CCA |
-| What it proves | Which firmware, kernel and software it started | The same for the virtual machine your workload runs in, and that the machine's memory is encrypted |
+| What it proves | Which firmware, kernel and software it started | The same for the virtual machine your workload runs in, and that its memory is encrypted |
 | Can the host's owner read your workload's memory? | Yes | No |
 | Good for | Public services, data you have already encrypted, batch jobs on public data | Private data and services that hold keys |
 
-Workloads go to confidential hosts unless you say a trusted one is enough. Your keys are released to a host only after its evidence passes your policy. GPUs come in the same two kinds. Confidential computing does not cover side-channel flaws that the chip vendor hasn't fixed.
+Workloads go to confidential hosts unless you say a trusted one is enough. GPUs come in both kinds. Hosts prove themselves again every hour, and one that fails is suspended at once. Side-channel flaws that the chip vendor hasn't fixed are outside what confidential computing can protect.
 
-## How it works
+## Trusted services
 
-1. A machine that wants to host sends signed evidence from its hardware. It is admitted if that evidence traces back to a hardware root on the network's trusted list. A phone or laptop without such hardware can use the network but can't host.
-2. The host publishes what it offers, and the network tests that the capacity is really there.
-3. You describe what you need, for example an AMD SEV-SNP host with debugging turned off, and search. Only what a host has proven counts as a match, and your requirement stays in force for as long as you use the host.
-4. You pay for what you use by offering capacity of your own, starting at twice what you consume. Established accounts also get a small free allowance. Some hosts can charge money instead, through a payment service outside the network.
+A member can publish a service, such as a managed database or a signing service, for the rest of the network to use. Its entry in the registry is signed and says who runs it, which computing class it runs in and what its operator has proven about it. An independent verifier countersigns the manifest that describes it.
 
-Members vote on the trusted hardware list, on which roles machines hold and on how much everyone gives back. Admissions, votes and scores go into a signed log that anyone can check. There is no token, no coin and no blockchain ledger.
+As a consumer you search by what you need, for example a database on confidential hosts in two regions. Only proven facts count as a match. You see the operator's reputation and any broken service levels before you connect, and your client checks the running service itself. A service that stops passing its checks drops out of the search results.
 
-## What you get from it
+## Peering across regions
 
-- You can trade spare capacity for the kind you need. Someone with idle GPUs can cover part of their storage use with them.
-- Files in secure storage are encrypted and split across independent hosts. No single host gets enough pieces to rebuild one, and a file survives the loss of some of its hosts. You hold the manifest that puts it back together.
-- You and another member can agree to keep copies of each other's data and services, and fail over when one side goes down.
-- You can recompute any admission, score or vote result from the log and check it yourself.
+Two members can sign a peering agreement to replicate data and run standby copies of each other's services. The agreement names the data, the sites, how much data loss is acceptable and how fast the standby has to take over.
+
+Replicas can be synchronous within a region or asynchronous between regions. They travel encrypted, and the peer's site gets keys only after it proves its state. If one side goes down, other members confirm the outage and the standby takes over. Failover drills run every 90 days by default, and their measured results are logged. Add a second agreement and you have three sites in as many regions without renting a data center.
+
+## The free tier
+
+The free tier works by barter: to use free resources, you give free resources to other members. The starting rate is two for one, counting every copy. If you store 20 GB in three copies, you are using 60 GB, so you share 120 GB. You can cover part of what you owe in one kind of resource with another, such as storage with GPU time.
+
+The network tests that shared capacity is really there before it counts. Members can vote to change the rate.
+
+Providers can also sell premium services and capacity on their own terms. If you have no hardware to share, you can buy what you need from them.
+
+## Reputation
+
+Every node and operator has a public score. A new node starts near the bottom and earns its first points by helping to absorb denial-of-service attacks on the network. After that, its score grows with uptime, passed attestations, proven capacity and work done for others. It rises slowly and drops at once when a node fails its checks.
+
+A higher score puts your offers further up in search and opens up bigger jobs, from hosting storage to running part of the network itself. Scores can't be bought or transferred. They are calculated from a public signed log, so anyone can recompute one and check it.
 
 ## Read the design
 
-The [architecture](docs/architecture.md) covers the whole system on one page and links to the details of each part, including the [computing classes](docs/computing-classes.md) behind the table above.
+The [architecture](docs/architecture.md) covers the whole system on one page. These go deeper:
 
-- [Specification](docs/SPEC.md): every planned feature and its status
-- [Roadmap](ROADMAP.md): what gets built, in what order
+- [Computing classes](docs/computing-classes.md), [trusted services](docs/trusted-services.md) and [peering](docs/peering.md)
+- [The barter rule](docs/contribution-rule.md), [reputation](docs/reputation.md) and [DDoS protection](docs/ddos-protection.md)
 - [Threat model](docs/threat-model.md): the attacks the design defends against
+- [Specification](docs/SPEC.md) and [roadmap](ROADMAP.md): every planned feature and the order it gets built in
 - [Open issues](https://github.com/automate-the-things/letstrust.net/issues): the work, feature by feature
 
 ## License

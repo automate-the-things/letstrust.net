@@ -8,7 +8,7 @@ A feature listed in this file, in any status, is never deleted: not its docs or 
 
 ## Purpose
 
-letstrust.net is the free P2P tier of the trusted platform: a network of attested hosting providers and services, kept at parity with the self-run platform and the paid service.
+letstrust.net is a free peer-to-peer network that federates trusted platforms: each member's site is an isolated cell that runs workloads and hosts trusted services, which other members find in the network's registry. The network is kept at parity with the self-run platform and the paid service.
 This repository is the home of the network: its code (signed objects and log entries, genesis and the governed lists, admission and computing classes, trust roots and the voting component, the directory and its DDoS defences, resource offers and the contribution rule, reputation, posture search and trusted services, peering and P2P cells, secure storage, funded features and the payment seam, ingress), how the network is operated, the onboarding guides for tenants, operators and service publishers, and the network's public site.
 The network is built on the trusted platform and reaches the stack only through the platform's SDK (`go-trusted-platform/sdk/go`, its named re-export set); the platform's own release does not wait on the network.
 No network code exists yet: the repository holds documentation and its checks, so no row is `shipped`. The two documentation rows are `in progress`; every other row is `planned`.

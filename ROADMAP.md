@@ -5,7 +5,7 @@
 
 ## Mission
 
-The free P2P tier of the trusted platform: a network of attested hosting providers and services.
+A free peer-to-peer network that federates trusted platforms: each member's site is an isolated cell that runs workloads and hosts trusted services for the others.
 This repository is the home of the network: its code, to be built on the trusted platform's SDK, its design pages, its operation, its onboarding guides and its public site.
 
 ## Milestones

@@ -6,8 +6,9 @@
 
 ---
 
-letstrust.net is the free P2P tier of the trusted platform: a peer-to-peer network on which
-members offer their own resources (storage, network, GPU, compute and more),
+letstrust.net is a free peer-to-peer network that federates trusted platforms.
+Each member's site is an isolated cell that runs workloads and hosts trusted services.
+On the network, members offer their own resources (storage, network, GPU, compute and more),
 store data so that only they can reassemble it,
 run and consume trusted services on trusted and confidential computing
 hardware, replicate data and services to each other by peering agreements,
