@@ -38,9 +38,14 @@ As a consumer you search by what you need, for example a database on confidentia
 
 ## Peering across regions
 
-Two members can sign a peering agreement to replicate data and run standby copies of each other's services. The agreement names the data, the sites, how much data loss is acceptable and how fast the standby has to take over.
+Two members can sign a peering agreement to replicate data and run each other's services. There are two ways to set it up:
 
-Replicas can be synchronous within a region or asynchronous between regions. They travel encrypted, and the peer's site gets keys only after it proves its state. If one side goes down, other members confirm the outage and the standby takes over. Failover drills run every 90 days by default, and their measured results are logged. Add a second agreement and you have three sites in as many regions without renting a data center.
+- Active/active: both sites run the service and take traffic at the same time. If one goes down, the other keeps serving.
+- Active/passive: one site takes the traffic while the other holds a replica of the data and a standby copy of the service. If the active site goes down, other members confirm the outage and the standby takes over.
+
+The agreement names the data, the sites, how much data loss is acceptable and how fast a failover has to finish. Replication can be synchronous within a region or asynchronous between regions. Data travels encrypted, and the peer's site gets keys only after it proves its state. Failover drills run every 90 days by default, and their measured results are logged.
+
+Add a second agreement and you have three sites in as many regions without renting a data center.
 
 ## The free tier
 
@@ -68,4 +73,7 @@ The [architecture](docs/architecture.md) covers the whole system on one page. Th
 
 ## License
 
-You can use letstrust.net under the [AGPL-3.0](LICENSE). If its source-disclosure terms don't suit you, Automate The Things, LLC sells a [commercial license](LICENSE-COMMERCIAL.md); write to licensing@automatethethings.com.
+letstrust.net is dual-licensed:
+
+1. **GNU Affero General Public License v3.0 (AGPL-3.0)** - [LICENSE](LICENSE)
+2. **Commercial License** - Contact licensing@automatethethings.com
